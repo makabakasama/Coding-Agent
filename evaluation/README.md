@@ -1,4 +1,8 @@
-# SWE-bench 小子集接入
+# Agent 评测
+
+[Terminal-Bench 2.1 两批结果](../docs/v0.7/terminal-bench-results-20261202.md) · [SWE-bench Lite 留出评测](../docs/v0.6/harnesstax-sol-holdout-batch-02-result-20261121.md)
+
+## SWE-bench 小子集接入
 
 生产批次使用 `python -m repo_agent.evaluation.benchmark` 的逐题准入入口。先封存完整任务清单和配对条件，再使用 `preflight` 核验已注册任务，使用 `simulate` 验证队列。正式命令为 `execute`，须指定封存入口锁、SHA-256、其预检目录下的 `official` 输出目录以及允许启动的 arm 数量。见 [生产逐题准入与验收](../docs/v0.6/benchmark-production-admission-20261119.md)。
 
