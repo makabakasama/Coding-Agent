@@ -35,3 +35,5 @@ sequenceDiagram
 验收从 Gateway 的 Phase 4 脚本执行。它启动本仓库的 `python -m tests.integration_gateway_worker`，使用现有持久化队列、Worker 池、Agent 决策循环和原生工具。 [Gateway 接口与复现说明](https://github.com/makabakasama/LLMGateWay/tree/agent-gateway/baseline/phase4)
 
 干净待提交源码在全新 PostgreSQL 环境中通过七个 Worker 任务的 Mock 联调。合成修复经历五次模型决策，原有测试先失败，再于修改后和最终检查阶段通过。用量缺省时本地估算独立记录，预算不足时 Worker 返回 `agent_budget_exhausted`，上游调用为零。Provider、任务执行、本地预算和实际 PostgreSQL 上的 Worker 授权回归已通过。没有已核实的专用真实 Gateway 额度，本阶段未运行真实模型任务。 [Worker 轨迹摘录](gateway-evidence/worker.json) · [用例补丁](gateway-evidence/repair.patch) · [验收版本](gateway-evidence/environment.json)
+
+Gateway V1.0 的配套 Worker 源码通过本仓库标签 `agent-gateway/v1.0.0` 定位。干净源码封版回归的 33 项 Worker 与预算测试和 27 项 Provider 测试均通过。 [封版说明与双仓复现](https://github.com/makabakasama/LLMGateWay/blob/agent-gateway/v1.0.0/baseline/release/RELEASE.md) · [封版运行证据](gateway-release/)

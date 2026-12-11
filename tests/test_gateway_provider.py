@@ -2,6 +2,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import secrets
 from threading import Thread
 import time
 from types import SimpleNamespace
@@ -10,6 +11,9 @@ from unittest.mock import patch
 
 from repo_agent.core.gateway import GatewayError
 from repo_agent.core.provider import OpenAICompatibleProvider, ProviderError
+
+
+TEST_KEY = 'agent_' + secrets.token_hex(21)
 
 
 @contextmanager
@@ -52,7 +56,7 @@ def response(headers, *, source='provider'):
 
 def provider(url):
     env = {'CODING_AGENT_GATEWAY_MODE': 'on', 'CODING_AGENT_GATEWAY_URL': url,
-           'CODING_AGENT_GATEWAY_API_KEY': 'agent_' + 'a' * 42,
+           'CODING_AGENT_GATEWAY_API_KEY': TEST_KEY,
            'CODING_AGENT_GATEWAY_TASKS': '{"first":"server-1","second":"server-2"}'}
     with patch('repo_agent.core.provider.os', SimpleNamespace(environ=env)), patch(
         'repo_agent.core.provider.read_dotenv', return_value={}
@@ -73,7 +77,7 @@ class GatewayProviderTest(unittest.TestCase):
         usage = [event for event in events if event['type'] == 'model_usage']
         self.assertEqual({'total_tokens': 10}, usage[0]['usage'])
         self.assertEqual(('estimated', False, {}), (usage[1]['usageSource'], usage[1]['available'], usage[1]['usage']))
-        self.assertNotIn('agent_' + 'a' * 42, repr(events))
+        self.assertNotIn(TEST_KEY, repr(events))
 
     def test_context_isolation_and_explicit_replay_reuses_uuid(self):
         received = []
@@ -141,4 +145,4 @@ class GatewayProviderTest(unittest.TestCase):
             'repo_agent.core.provider.read_dotenv', return_value={}
         ), self.assertRaisesRegex(ProviderError, 'gateway_dedicated_credential_requires_mode'):
             OpenAICompatibleProvider(model='ordinary', base_url='https://ordinary.example/v1',
-                                     api_key='sk-agent_' + 'a' * 42)
+                                     api_key='sk-' + TEST_KEY)

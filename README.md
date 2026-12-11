@@ -11,6 +11,10 @@
 
 [工程状态](docs/status.md) · [项目计划](docs/plan.md) · [评测入口](evaluation/README.md)
 
+## Agent Gateway V1.0 接入
+
+Worker 支持显式启用 Agent Gateway 接入，通过可信任务配置连接 PostgreSQL 分布式预算账本，并在执行轨迹中记录请求 UUID、Attempt 和用量来源。配套标签为 `agent-gateway/v1.0.0`，Coding-Agent 保持 V0.7。 [接入与复现](docs/v0.7/gateway-integration.md)
+
 ## 已有能力
 
 - **任务入口**：简化表单使用“本机路径 + 任务描述”，支持 Git 项目、子目录、普通目录和单文件；可选只读分析。高级表单保留阅读、修复和小功能三类契约。
