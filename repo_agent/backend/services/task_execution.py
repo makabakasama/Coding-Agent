@@ -126,6 +126,13 @@ class RecordedAgent(Agent):
             event['budget'] = item['budget']
         if item['type'] == 'model_usage':
             event.update(usage=item['usage'], available=item['available'])
+            if 'usageSource' in item:
+                event['usageSource'] = item['usageSource']
+        if item['type'] in ('gateway_request', 'gateway_response'):
+            for key in ('gatewayTaskId', 'gatewayRequestId', 'attemptId', 'budgetStatus', 'usageSource',
+                        'providerTokens', 'httpStatus', 'errorCode'):
+                if key in clean:
+                    event[key] = clean[key]
         if item['type'] == 'observation' and item['result'].get('observation_id'):
             event['feedback']['observationId'] = item['result']['observation_id']
         self.recorder(event)
@@ -660,7 +667,11 @@ class TaskExecution:
             agent = RecordedAgent(measured or model, tools, trace_dir=directory / "trace", max_steps=state["maxSteps"],
                                   recorder=event, redactor=redactor, token_budget=token_budget)
             agent_result = {"status": "error", "steps": 0}
-            agent_result = agent.run(prompt)
+            gateway = getattr(model, 'gateway', None)
+            with gateway.bind_task(task['taskId']) if gateway is not None else nullcontext() as binding:
+                agent_result = agent.run(prompt)
+            if binding is not None and binding.exhausted:
+                agent_result.update(status='budget_exhausted', error_code='agent_budget_exhausted')
             progress = agent_result.get('progress', {})
             for item in progress.get('steps', []):
                 if item['status'] != 'completed':
@@ -671,6 +682,8 @@ class TaskExecution:
                 incomplete.append('Agent 声明任务受阻或未完成，详见交付状态及依据')
             write_json(directory / "agent-result.json", redactor.private_value(agent_result))
             stop = {"agent_reported_finished": "agent_reported_finished", "step_limit": "step_limit"}.get(agent_result["status"], "agent_error")
+            if agent_result.get('error_code') == 'agent_budget_exhausted':
+                stop = 'agent_budget_exhausted'
             save_state(status="finalizing", phase="final_checks", activity="fixed_checks")
             event({"type": "phase", "phase": "final_checks"})
             review = self._review(workspace, identity, baseline, tools)

@@ -83,6 +83,9 @@ class BudgetedCodingModel:
             if (event.get('available') is True and has_prompt and has_completion
                     and (total is None or type(total) is int and total == prompt + completion)):
                 self._call_usage = prompt + completion
+            gateway_total = event.get('gatewayProviderTokens')
+            if event.get('usageSource') == 'provider' and type(gateway_total) is int and gateway_total >= 0:
+                self._call_usage = gateway_total
             for canonical, names in (('inputTokens', ('prompt_tokens', 'input_tokens')),
                                      ('outputTokens', ('completion_tokens', 'output_tokens')),
                                      ('cachedTokens', ('cached_tokens',)),

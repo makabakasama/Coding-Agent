@@ -16,6 +16,7 @@ import urllib.request
 
 from repo_agent.core.config import read_dotenv
 from repo_agent.core.decisions import Decision, TOOL_DEFINITIONS, parse_tool_decision
+from repo_agent.core.gateway import GatewayError, GatewayTransport, gateway_endpoint
 
 
 class ProviderError(RuntimeError):
@@ -100,10 +101,27 @@ class OpenAICompatibleProvider:
         url_keys = (f"{prefix}_BASE_URL",) if prefix else ("LLM_BASE_URL", "OPENAI_BASE_URL")
         key_keys = (f"{prefix}_API_KEY",) if prefix else ("LLM_API_KEY", "OPENAI_API_KEY", "DASHSCOPE_API_KEY")
         self.model = model or setting(*model_keys)
-        self.base_url = (base_url or setting(*url_keys)).rstrip("/")
-        self.api_key = (api_key if api_key is not None else
-                        setting(*key_keys))
         self.timeout = timeout
+        self.gateway = None
+        mode = setting("CODING_AGENT_GATEWAY_MODE")
+        if mode not in ("", "off", "on"):
+            raise ProviderError("CODING_AGENT_GATEWAY_MODE must be on or off")
+        if mode == "on":
+            try:
+                self.gateway = GatewayTransport(setting("CODING_AGENT_GATEWAY_URL"),
+                                                setting("CODING_AGENT_GATEWAY_API_KEY"),
+                                                setting("CODING_AGENT_GATEWAY_TASKS"))
+                if api_key is not None or (base_url is not None and gateway_endpoint(base_url) != self.gateway.endpoint):
+                    raise GatewayError("gateway_override_rejected")
+            except GatewayError as error:
+                raise ProviderError(error.code) from None
+            self.base_url, self.api_key = self.gateway.endpoint, self.gateway.api_key
+            self.max_retries = 0
+        else:
+            self.base_url = (base_url or setting(*url_keys)).rstrip("/")
+            self.api_key = api_key if api_key is not None else setting(*key_keys)
+            if self.api_key.startswith(("agent_", "sk-agent_")):
+                raise ProviderError("gateway_dedicated_credential_requires_mode")
         if not self.model or not self.base_url:
             raise ProviderError("Set the selected profile's MODEL and BASE_URL in .env or environment (or LLM_MODEL and LLM_BASE_URL without LLM_PROFILE).")
 
@@ -119,7 +137,8 @@ class OpenAICompatibleProvider:
 
     def get_run_metadata(self) -> dict:
         """Only effective non-sensitive transport settings, for the start event."""
-        return {"transport_retry": {"max_retries": self.max_retries,
+        return {**({"gateway_mode": True} if self.gateway is not None else {}),
+                "transport_retry": {"max_retries": self.max_retries,
                 "max_attempts": self.max_retries + 1, "timeout_seconds": self.timeout,
                 "retry_delays_seconds": list(RETRY_DELAYS[:self.max_retries]),
                 "retry_http_errors": False},
@@ -241,6 +260,8 @@ class OpenAICompatibleProvider:
 
     def _completion(self, messages, tools, response_limits=None, *, record_input=False, stream=False,
                     record_attempt_starts=False):
+        if self.gateway is not None and stream:
+            raise ProviderError("gateway_stream_unsupported")
         endpoint = self.base_url
         if not endpoint.endswith("/chat/completions"):
             endpoint += "/chat/completions"
@@ -264,12 +285,30 @@ class OpenAICompatibleProvider:
             if self._event_sink is not None and record_attempt_starts:
                 self._event_sink({'type': 'model_request_not_sent', 'reason': 'payload_size_limit'})
             raise ContextLimitError('CONTEXT_LIMIT: serialized model request exceeds the input limit')
-        headers = {"Content-Type": "application/json", "User-Agent": "coding-agent/0.1"}
-        if self.api_key:
-            headers["Authorization"] = f"Bearer {self.api_key}"
-        request = urllib.request.Request(endpoint, data=payload, headers=headers, method="POST")
-        data = (self._request_stream(request) if stream else
-                self._request_json(request, record_starts=record_input or record_attempt_starts))
+        gateway_fields = None
+        if self.gateway is not None:
+            try:
+                call = self.gateway.prepare(payload)
+            except GatewayError as error:
+                if self._event_sink is not None:
+                    self._event_sink({'type': 'model_request_not_sent', 'reason': error.code})
+                raise ProviderError(error.code) from None
+            if record_input or record_attempt_starts:
+                self._emit_attempt({'attempt': 1, 'max_attempts': 1, 'outcome': 'started'})
+            try:
+                data, gateway_fields = self.gateway.send(call, self.timeout, self._event_sink or (lambda _: None))
+            except GatewayError as error:
+                self._emit_attempt({'attempt': 1, 'max_attempts': 1, 'outcome': 'failed', 'reason': error.code,
+                                    'will_retry': False})
+                raise ProviderError(error.code) from None
+            self._emit_attempt({'attempt': 1, 'max_attempts': 1, 'outcome': 'response_received', 'will_retry': False})
+        else:
+            headers = {"Content-Type": "application/json", "User-Agent": "coding-agent/0.1"}
+            if self.api_key:
+                headers["Authorization"] = f"Bearer {self.api_key}"
+            request = urllib.request.Request(endpoint, data=payload, headers=headers, method="POST")
+            data = (self._request_stream(request) if stream else
+                    self._request_json(request, record_starts=record_input or record_attempt_starts))
         if record_input and self._event_sink is not None:
             self._event_sink({'type': 'model_response', 'response': deepcopy(data)})
         if self._event_sink is not None:
@@ -287,7 +326,13 @@ class OpenAICompatibleProvider:
                         if type(value) is int and value >= 0:
                             counts[field] = value
                             break
-            self._event_sink({'type': 'model_usage', 'available': bool(counts), 'usage': counts})
+            if gateway_fields is not None:
+                tokens = gateway_fields['providerTokens']
+                self._event_sink({'type': 'model_usage', 'available': tokens is not None,
+                                  'usage': {'total_tokens': tokens} if tokens is not None else {},
+                                  'gatewayProviderTokens': tokens, 'usageSource': gateway_fields['usageSource']})
+            else:
+                self._event_sink({'type': 'model_usage', 'available': bool(counts), 'usage': counts})
         try:
             choice = data["choices"][0]
             message = choice["message"]

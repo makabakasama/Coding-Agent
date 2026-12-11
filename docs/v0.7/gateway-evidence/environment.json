@@ -1,0 +1,14 @@
+{
+  "gateway_base": "e5444311a1b27a0e4125144f11d04e8b427632fe",
+  "gateway_image": "sha256:0ee0eb06fc2d2c7bffe50a0ff6999529af780797a9bf1883179625bc0b8beecf",
+  "coding_base": "391963c754a9c56ed2cf25862c69e6dc192f55aa",
+  "coding_staged_source_tree": "32b876eb46d8d5d691a539e5ad885554d7b7a75d",
+  "go": "go1.25.1 linux/amd64",
+  "python": "3.12.14",
+  "docker_server": "29.9.3",
+  "compose_version": "5.7.0",
+  "postgresql": "15.20 (Debian 15.20-1.pgdg13+1)",
+  "gateway_instances": 2,
+  "worker_slots": 3,
+  "mock_sha256": "1edef03b760f95dab5532e88fcbdae496545efd777384710b2d56f6a2a1556f2"
+}

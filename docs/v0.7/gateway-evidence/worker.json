@@ -1,0 +1,918 @@
+{
+  "python": "3.12.14",
+  "fixtureCommit": "2e7ec4fa8d919af452250e3d34120f3f8a174a10",
+  "workerSlots": 3,
+  "cases": {
+    "repair": {
+      "localTaskId": "d56c32dc227549a4a487cf1f9195b3e9",
+      "gatewayTaskId": "repair",
+      "queue": {
+        "executionId": "22f77bbe5f104c748f3a4fac3425bacf",
+        "status": "terminated",
+        "queuedAt": "2026-12-11T06:34:49.519650+00:00",
+        "startedAt": "2026-12-11T06:35:01.798126+00:00",
+        "finishedAt": "2026-12-11T06:35:40.353448+00:00",
+        "reason": "agent_reported_finished"
+      },
+      "stopReason": "agent_reported_finished",
+      "events": [
+        {
+          "type": "gateway_request",
+          "gatewayTaskId": "repair",
+          "gatewayRequestId": "79102777-873f-469a-88dd-b51585621636",
+          "budgetRequestId": 1,
+          "step": 1
+        },
+        {
+          "type": "gateway_response",
+          "gatewayTaskId": "repair",
+          "gatewayRequestId": "79102777-873f-469a-88dd-b51585621636",
+          "attemptId": "451fc291dfa44906ad053ae86fce34095cf11c7067fe4df28acafdd7f47d5a7d",
+          "budgetStatus": "settled",
+          "usageSource": "provider",
+          "providerTokens": 10,
+          "httpStatus": 200,
+          "errorCode": null,
+          "budgetRequestId": 1,
+          "step": 1
+        },
+        {
+          "type": "model_usage",
+          "available": true,
+          "usage": {
+            "total_tokens": 10
+          },
+          "gatewayProviderTokens": 10,
+          "usageSource": "provider",
+          "budgetRequestId": 1,
+          "step": 1
+        },
+        {
+          "type": "evaluation_budget_settlement",
+          "mode": "normal",
+          "requestEstimateTokens": 5056,
+          "providerUsageTokens": 10,
+          "providerUsageLowerBoundTokens": 10,
+          "transportFailureSeen": false,
+          "attemptsAccounted": 1,
+          "unknownUsageAttempts": 0,
+          "accountedTokens": 10,
+          "usageAboveRequestEstimateTokens": 0,
+          "accountingSource": "provider_usage",
+          "cumulativeAccountedTokens": 10,
+          "hardLimitTokens": 200000,
+          "inFlightReservedTokens": 0,
+          "heldFinalizationTokens": 1548,
+          "budgetRequestId": 1,
+          "step": 1
+        },
+        {
+          "type": "decision",
+          "step": 1,
+          "action": "run_tests",
+          "args": {
+            "target": "tests/test_calc.py"
+          },
+          "tool_call_id": "call-repair-1"
+        },
+        {
+          "type": "gateway_request",
+          "gatewayTaskId": "repair",
+          "gatewayRequestId": "88813314-01be-43fd-b817-300e15bbb611",
+          "budgetRequestId": 2,
+          "step": 2
+        },
+        {
+          "type": "gateway_response",
+          "gatewayTaskId": "repair",
+          "gatewayRequestId": "88813314-01be-43fd-b817-300e15bbb611",
+          "attemptId": "ba8b48fe803a885b03465e65030fda21244f2a5ad0b3af788f50dbf5459893ba",
+          "budgetStatus": "settled",
+          "usageSource": "provider",
+          "providerTokens": 10,
+          "httpStatus": 200,
+          "errorCode": null,
+          "budgetRequestId": 2,
+          "step": 2
+        },
+        {
+          "type": "model_usage",
+          "available": true,
+          "usage": {
+            "total_tokens": 10
+          },
+          "gatewayProviderTokens": 10,
+          "usageSource": "provider",
+          "budgetRequestId": 2,
+          "step": 2
+        },
+        {
+          "type": "evaluation_budget_settlement",
+          "mode": "normal",
+          "requestEstimateTokens": 10098,
+          "providerUsageTokens": 10,
+          "providerUsageLowerBoundTokens": 10,
+          "transportFailureSeen": false,
+          "attemptsAccounted": 1,
+          "unknownUsageAttempts": 0,
+          "accountedTokens": 10,
+          "usageAboveRequestEstimateTokens": 0,
+          "accountingSource": "provider_usage",
+          "cumulativeAccountedTokens": 20,
+          "hardLimitTokens": 200000,
+          "inFlightReservedTokens": 0,
+          "heldFinalizationTokens": 1702,
+          "budgetRequestId": 2,
+          "step": 2
+        },
+        {
+          "type": "decision",
+          "step": 2,
+          "action": "read_file",
+          "args": {
+            "path": "calc.py"
+          },
+          "tool_call_id": "call-repair-2"
+        },
+        {
+          "type": "gateway_request",
+          "gatewayTaskId": "repair",
+          "gatewayRequestId": "83384021-280a-4229-906e-ace2d6728a12",
+          "budgetRequestId": 3,
+          "step": 3
+        },
+        {
+          "type": "gateway_response",
+          "gatewayTaskId": "repair",
+          "gatewayRequestId": "83384021-280a-4229-906e-ace2d6728a12",
+          "attemptId": "8119667da9571e3dff7348af3c6f04db636d7ff89618cccf71bf9bd447227f8d",
+          "budgetStatus": "settled",
+          "usageSource": "provider",
+          "providerTokens": 10,
+          "httpStatus": 200,
+          "errorCode": null,
+          "budgetRequestId": 3,
+          "step": 3
+        },
+        {
+          "type": "model_usage",
+          "available": true,
+          "usage": {
+            "total_tokens": 10
+          },
+          "gatewayProviderTokens": 10,
+          "usageSource": "provider",
+          "budgetRequestId": 3,
+          "step": 3
+        },
+        {
+          "type": "evaluation_budget_settlement",
+          "mode": "normal",
+          "requestEstimateTokens": 10434,
+          "providerUsageTokens": 10,
+          "providerUsageLowerBoundTokens": 10,
+          "transportFailureSeen": false,
+          "attemptsAccounted": 1,
+          "unknownUsageAttempts": 0,
+          "accountedTokens": 10,
+          "usageAboveRequestEstimateTokens": 0,
+          "accountingSource": "provider_usage",
+          "cumulativeAccountedTokens": 30,
+          "hardLimitTokens": 200000,
+          "inFlightReservedTokens": 0,
+          "heldFinalizationTokens": 1702,
+          "budgetRequestId": 3,
+          "step": 3
+        },
+        {
+          "type": "decision",
+          "step": 3,
+          "action": "replace_lines",
+          "args": {
+            "snapshot_id": "snapshot_41ad9835b3304be3a6eb9629af822b52",
+            "start": 2,
+            "end": 2,
+            "new_text": "    return a + b\n"
+          },
+          "tool_call_id": "call-repair-3"
+        },
+        {
+          "type": "gateway_request",
+          "gatewayTaskId": "repair",
+          "gatewayRequestId": "5338db9e-72da-4cc5-8ca9-8333b2c16557",
+          "budgetRequestId": 4,
+          "step": 4
+        },
+        {
+          "type": "gateway_response",
+          "gatewayTaskId": "repair",
+          "gatewayRequestId": "5338db9e-72da-4cc5-8ca9-8333b2c16557",
+          "attemptId": "d7839251ed84ad639afc3ecb16537622c401bcc6fda05b252a57a8ca508cd133",
+          "budgetStatus": "settled",
+          "usageSource": "provider",
+          "providerTokens": 10,
+          "httpStatus": 200,
+          "errorCode": null,
+          "budgetRequestId": 4,
+          "step": 4
+        },
+        {
+          "type": "model_usage",
+          "available": true,
+          "usage": {
+            "total_tokens": 10
+          },
+          "gatewayProviderTokens": 10,
+          "usageSource": "provider",
+          "budgetRequestId": 4,
+          "step": 4
+        },
+        {
+          "type": "evaluation_budget_settlement",
+          "mode": "normal",
+          "requestEstimateTokens": 10543,
+          "providerUsageTokens": 10,
+          "providerUsageLowerBoundTokens": 10,
+          "transportFailureSeen": false,
+          "attemptsAccounted": 1,
+          "unknownUsageAttempts": 0,
+          "accountedTokens": 10,
+          "usageAboveRequestEstimateTokens": 0,
+          "accountingSource": "provider_usage",
+          "cumulativeAccountedTokens": 40,
+          "hardLimitTokens": 200000,
+          "inFlightReservedTokens": 0,
+          "heldFinalizationTokens": 1729,
+          "budgetRequestId": 4,
+          "step": 4
+        },
+        {
+          "type": "decision",
+          "step": 4,
+          "action": "run_tests",
+          "args": {
+            "target": "tests/test_calc.py"
+          },
+          "tool_call_id": "call-repair-4"
+        },
+        {
+          "type": "gateway_request",
+          "gatewayTaskId": "repair",
+          "gatewayRequestId": "7198c692-399d-4da3-88fa-fe9f357d11fa",
+          "budgetRequestId": 5,
+          "step": 5
+        },
+        {
+          "type": "gateway_response",
+          "gatewayTaskId": "repair",
+          "gatewayRequestId": "7198c692-399d-4da3-88fa-fe9f357d11fa",
+          "attemptId": "3059bca4776b05f11ed734306fa6d2dba3c7f5dfad9604aae872407bd0ff8005",
+          "budgetStatus": "settled",
+          "usageSource": "provider",
+          "providerTokens": 10,
+          "httpStatus": 200,
+          "errorCode": null,
+          "budgetRequestId": 5,
+          "step": 5
+        },
+        {
+          "type": "model_usage",
+          "available": true,
+          "usage": {
+            "total_tokens": 10
+          },
+          "gatewayProviderTokens": 10,
+          "usageSource": "provider",
+          "budgetRequestId": 5,
+          "step": 5
+        },
+        {
+          "type": "evaluation_budget_settlement",
+          "mode": "normal",
+          "requestEstimateTokens": 13256,
+          "providerUsageTokens": 10,
+          "providerUsageLowerBoundTokens": 10,
+          "transportFailureSeen": false,
+          "attemptsAccounted": 1,
+          "unknownUsageAttempts": 0,
+          "accountedTokens": 10,
+          "usageAboveRequestEstimateTokens": 0,
+          "accountingSource": "provider_usage",
+          "cumulativeAccountedTokens": 50,
+          "hardLimitTokens": 200000,
+          "inFlightReservedTokens": 0,
+          "heldFinalizationTokens": 1696,
+          "budgetRequestId": 5,
+          "step": 5
+        },
+        {
+          "type": "decision",
+          "step": 5,
+          "action": "finish",
+          "args": {
+            "answer": "Repaired add and reran the fixed regression.",
+            "outcome": "completed",
+            "evidence": "calc.py changed; tests/test_calc.py now passes."
+          },
+          "tool_call_id": "call-repair-5"
+        }
+      ],
+      "tokenAccounting": {
+        "version": 4,
+        "method": "provider_usage_with_conservative_estimates_for_unreported_attempts",
+        "guarantee": "best_effort",
+        "hardLimitTokens": 200000,
+        "accountedTokens": 50,
+        "reservedEstimatedTokens": 49387,
+        "inFlightReservedTokens": 0,
+        "providerUsageSettledTokens": 50,
+        "providerUsageLowerBoundTokens": 50,
+        "conservativeEstimatedTokens": 0,
+        "maxTransportAttempts": 1,
+        "providerSettledCalls": 5,
+        "conservativeEstimateCalls": 0,
+        "unknownUsageAttempts": 0,
+        "finalAnswerReserveTokens": 0,
+        "finalizationAttempted": true
+      },
+      "checks": {
+        "status": "passed",
+        "counts": {
+          "total": 1,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "passed": 1
+        }
+      },
+      "changedPaths": [
+        "calc.py"
+      ],
+      "inLoopTestsPassed": [
+        false,
+        true
+      ],
+      "patchSha256": "35dc711418e60edc7974186bd853c7ab08db843f16e43066417b07a53d8566ba"
+    },
+    "parallel-a": {
+      "localTaskId": "7b569c11849f492b96f9bf1e55a8f61f",
+      "gatewayTaskId": "parallel-a",
+      "queue": {
+        "executionId": "a9c6bb167b954189b896ab3afd5a8bf9",
+        "status": "terminated",
+        "queuedAt": "2026-12-11T06:34:51.479232+00:00",
+        "startedAt": "2026-12-11T06:35:01.923985+00:00",
+        "finishedAt": "2026-12-11T06:35:12.025894+00:00",
+        "reason": "agent_reported_finished"
+      },
+      "stopReason": "agent_reported_finished",
+      "events": [
+        {
+          "type": "gateway_request",
+          "gatewayTaskId": "parallel-a",
+          "gatewayRequestId": "36eb1843-9fc8-4852-a809-77b1643c8391",
+          "budgetRequestId": 1,
+          "step": 1
+        },
+        {
+          "type": "gateway_response",
+          "gatewayTaskId": "parallel-a",
+          "gatewayRequestId": "36eb1843-9fc8-4852-a809-77b1643c8391",
+          "attemptId": "96f88f74c391e4aff526501ffd49bd4834895cb207ceb6758aaaf67b9d1b5ed1",
+          "budgetStatus": "settled",
+          "usageSource": "provider",
+          "providerTokens": 10,
+          "httpStatus": 200,
+          "errorCode": null,
+          "budgetRequestId": 1,
+          "step": 1
+        },
+        {
+          "type": "model_usage",
+          "available": true,
+          "usage": {
+            "total_tokens": 10
+          },
+          "gatewayProviderTokens": 10,
+          "usageSource": "provider",
+          "budgetRequestId": 1,
+          "step": 1
+        },
+        {
+          "type": "evaluation_budget_settlement",
+          "mode": "normal",
+          "requestEstimateTokens": 4045,
+          "providerUsageTokens": 10,
+          "providerUsageLowerBoundTokens": 10,
+          "transportFailureSeen": false,
+          "attemptsAccounted": 1,
+          "unknownUsageAttempts": 0,
+          "accountedTokens": 10,
+          "usageAboveRequestEstimateTokens": 0,
+          "accountingSource": "provider_usage",
+          "cumulativeAccountedTokens": 10,
+          "hardLimitTokens": 200000,
+          "inFlightReservedTokens": 0,
+          "heldFinalizationTokens": 1512,
+          "budgetRequestId": 1,
+          "step": 1
+        },
+        {
+          "type": "decision",
+          "step": 1,
+          "action": "finish",
+          "args": {
+            "answer": "Read-only integration observation."
+          },
+          "tool_call_id": "call-parallel-a-1"
+        }
+      ],
+      "tokenAccounting": {
+        "version": 4,
+        "method": "provider_usage_with_conservative_estimates_for_unreported_attempts",
+        "guarantee": "best_effort",
+        "hardLimitTokens": 200000,
+        "accountedTokens": 10,
+        "reservedEstimatedTokens": 4045,
+        "inFlightReservedTokens": 0,
+        "providerUsageSettledTokens": 10,
+        "providerUsageLowerBoundTokens": 10,
+        "conservativeEstimatedTokens": 0,
+        "maxTransportAttempts": 1,
+        "providerSettledCalls": 1,
+        "conservativeEstimateCalls": 0,
+        "unknownUsageAttempts": 0,
+        "finalAnswerReserveTokens": 0,
+        "finalizationAttempted": true
+      },
+      "checks": {
+        "status": "skipped",
+        "counts": null
+      },
+      "changedPaths": []
+    },
+    "parallel-b": {
+      "localTaskId": "e49c08f8d4024c8a9d709fc0ca2f2e48",
+      "gatewayTaskId": "parallel-b",
+      "queue": {
+        "executionId": "44267154a31c4bd6aac1043a155a1352",
+        "status": "terminated",
+        "queuedAt": "2026-12-11T06:34:53.417402+00:00",
+        "startedAt": "2026-12-11T06:35:01.964379+00:00",
+        "finishedAt": "2026-12-11T06:35:12.100339+00:00",
+        "reason": "agent_reported_finished"
+      },
+      "stopReason": "agent_reported_finished",
+      "events": [
+        {
+          "type": "gateway_request",
+          "gatewayTaskId": "parallel-b",
+          "gatewayRequestId": "5171047e-daea-4782-be84-7574afe50d58",
+          "budgetRequestId": 1,
+          "step": 1
+        },
+        {
+          "type": "gateway_response",
+          "gatewayTaskId": "parallel-b",
+          "gatewayRequestId": "5171047e-daea-4782-be84-7574afe50d58",
+          "attemptId": "c6353f8c68585a3a59996537d26b833ead40e4a28d0b86b4ee91a6109b007ec3",
+          "budgetStatus": "settled",
+          "usageSource": "provider",
+          "providerTokens": 10,
+          "httpStatus": 200,
+          "errorCode": null,
+          "budgetRequestId": 1,
+          "step": 1
+        },
+        {
+          "type": "model_usage",
+          "available": true,
+          "usage": {
+            "total_tokens": 10
+          },
+          "gatewayProviderTokens": 10,
+          "usageSource": "provider",
+          "budgetRequestId": 1,
+          "step": 1
+        },
+        {
+          "type": "evaluation_budget_settlement",
+          "mode": "normal",
+          "requestEstimateTokens": 4045,
+          "providerUsageTokens": 10,
+          "providerUsageLowerBoundTokens": 10,
+          "transportFailureSeen": false,
+          "attemptsAccounted": 1,
+          "unknownUsageAttempts": 0,
+          "accountedTokens": 10,
+          "usageAboveRequestEstimateTokens": 0,
+          "accountingSource": "provider_usage",
+          "cumulativeAccountedTokens": 10,
+          "hardLimitTokens": 200000,
+          "inFlightReservedTokens": 0,
+          "heldFinalizationTokens": 1514,
+          "budgetRequestId": 1,
+          "step": 1
+        },
+        {
+          "type": "decision",
+          "step": 1,
+          "action": "finish",
+          "args": {
+            "answer": "Read-only integration observation."
+          },
+          "tool_call_id": "call-parallel-b-1"
+        }
+      ],
+      "tokenAccounting": {
+        "version": 4,
+        "method": "provider_usage_with_conservative_estimates_for_unreported_attempts",
+        "guarantee": "best_effort",
+        "hardLimitTokens": 200000,
+        "accountedTokens": 10,
+        "reservedEstimatedTokens": 4045,
+        "inFlightReservedTokens": 0,
+        "providerUsageSettledTokens": 10,
+        "providerUsageLowerBoundTokens": 10,
+        "conservativeEstimatedTokens": 0,
+        "maxTransportAttempts": 1,
+        "providerSettledCalls": 1,
+        "conservativeEstimateCalls": 0,
+        "unknownUsageAttempts": 0,
+        "finalAnswerReserveTokens": 0,
+        "finalizationAttempted": true
+      },
+      "checks": {
+        "status": "skipped",
+        "counts": null
+      },
+      "changedPaths": []
+    },
+    "shared-a": {
+      "localTaskId": "fbc4dd52acaa41ee83df8cdab7af1bfa",
+      "gatewayTaskId": "shared-worker",
+      "queue": {
+        "executionId": "a9d63128e37e498fb781b1f30104d0f0",
+        "status": "terminated",
+        "queuedAt": "2026-12-11T06:34:55.468701+00:00",
+        "startedAt": "2026-12-11T06:35:12.296979+00:00",
+        "finishedAt": "2026-12-11T06:35:24.174566+00:00",
+        "reason": "agent_reported_finished"
+      },
+      "stopReason": "agent_reported_finished",
+      "events": [
+        {
+          "type": "gateway_request",
+          "gatewayTaskId": "shared-worker",
+          "gatewayRequestId": "fd109c9a-6a79-47e1-a407-a9790cd862fa",
+          "budgetRequestId": 1,
+          "step": 1
+        },
+        {
+          "type": "gateway_response",
+          "gatewayTaskId": "shared-worker",
+          "gatewayRequestId": "fd109c9a-6a79-47e1-a407-a9790cd862fa",
+          "attemptId": "01718c7b4a47aa087e57446507d036a4e0b16842a62227a48cf3a9161f069286",
+          "budgetStatus": "settled",
+          "usageSource": "provider",
+          "providerTokens": 10,
+          "httpStatus": 200,
+          "errorCode": null,
+          "budgetRequestId": 1,
+          "step": 1
+        },
+        {
+          "type": "model_usage",
+          "available": true,
+          "usage": {
+            "total_tokens": 10
+          },
+          "gatewayProviderTokens": 10,
+          "usageSource": "provider",
+          "budgetRequestId": 1,
+          "step": 1
+        },
+        {
+          "type": "evaluation_budget_settlement",
+          "mode": "normal",
+          "requestEstimateTokens": 4045,
+          "providerUsageTokens": 10,
+          "providerUsageLowerBoundTokens": 10,
+          "transportFailureSeen": false,
+          "attemptsAccounted": 1,
+          "unknownUsageAttempts": 0,
+          "accountedTokens": 10,
+          "usageAboveRequestEstimateTokens": 0,
+          "accountingSource": "provider_usage",
+          "cumulativeAccountedTokens": 10,
+          "hardLimitTokens": 200000,
+          "inFlightReservedTokens": 0,
+          "heldFinalizationTokens": 1510,
+          "budgetRequestId": 1,
+          "step": 1
+        },
+        {
+          "type": "decision",
+          "step": 1,
+          "action": "finish",
+          "args": {
+            "answer": "Read-only integration observation."
+          },
+          "tool_call_id": "call-shared-a-1"
+        }
+      ],
+      "tokenAccounting": {
+        "version": 4,
+        "method": "provider_usage_with_conservative_estimates_for_unreported_attempts",
+        "guarantee": "best_effort",
+        "hardLimitTokens": 200000,
+        "accountedTokens": 10,
+        "reservedEstimatedTokens": 4045,
+        "inFlightReservedTokens": 0,
+        "providerUsageSettledTokens": 10,
+        "providerUsageLowerBoundTokens": 10,
+        "conservativeEstimatedTokens": 0,
+        "maxTransportAttempts": 1,
+        "providerSettledCalls": 1,
+        "conservativeEstimateCalls": 0,
+        "unknownUsageAttempts": 0,
+        "finalAnswerReserveTokens": 0,
+        "finalizationAttempted": true
+      },
+      "checks": {
+        "status": "skipped",
+        "counts": null
+      },
+      "changedPaths": []
+    },
+    "shared-b": {
+      "localTaskId": "789bd940a88b4c04866b9a70db3bf38d",
+      "gatewayTaskId": "shared-worker",
+      "queue": {
+        "executionId": "8d51c7db590644cdbe4e2faebce3f84e",
+        "status": "terminated",
+        "queuedAt": "2026-12-11T06:34:57.398141+00:00",
+        "startedAt": "2026-12-11T06:35:12.362979+00:00",
+        "finishedAt": "2026-12-11T06:35:24.091471+00:00",
+        "reason": "agent_reported_finished"
+      },
+      "stopReason": "agent_reported_finished",
+      "events": [
+        {
+          "type": "gateway_request",
+          "gatewayTaskId": "shared-worker",
+          "gatewayRequestId": "797b8e24-3403-432d-874f-55be5e2c3ae1",
+          "budgetRequestId": 1,
+          "step": 1
+        },
+        {
+          "type": "gateway_response",
+          "gatewayTaskId": "shared-worker",
+          "gatewayRequestId": "797b8e24-3403-432d-874f-55be5e2c3ae1",
+          "attemptId": "405b3dd723263b81487fce5190431605fb696c469053bf460c572741484ac33e",
+          "budgetStatus": "settled",
+          "usageSource": "provider",
+          "providerTokens": 10,
+          "httpStatus": 200,
+          "errorCode": null,
+          "budgetRequestId": 1,
+          "step": 1
+        },
+        {
+          "type": "model_usage",
+          "available": true,
+          "usage": {
+            "total_tokens": 10
+          },
+          "gatewayProviderTokens": 10,
+          "usageSource": "provider",
+          "budgetRequestId": 1,
+          "step": 1
+        },
+        {
+          "type": "evaluation_budget_settlement",
+          "mode": "normal",
+          "requestEstimateTokens": 4045,
+          "providerUsageTokens": 10,
+          "providerUsageLowerBoundTokens": 10,
+          "transportFailureSeen": false,
+          "attemptsAccounted": 1,
+          "unknownUsageAttempts": 0,
+          "accountedTokens": 10,
+          "usageAboveRequestEstimateTokens": 0,
+          "accountingSource": "provider_usage",
+          "cumulativeAccountedTokens": 10,
+          "hardLimitTokens": 200000,
+          "inFlightReservedTokens": 0,
+          "heldFinalizationTokens": 1510,
+          "budgetRequestId": 1,
+          "step": 1
+        },
+        {
+          "type": "decision",
+          "step": 1,
+          "action": "finish",
+          "args": {
+            "answer": "Read-only integration observation."
+          },
+          "tool_call_id": "call-shared-b-1"
+        }
+      ],
+      "tokenAccounting": {
+        "version": 4,
+        "method": "provider_usage_with_conservative_estimates_for_unreported_attempts",
+        "guarantee": "best_effort",
+        "hardLimitTokens": 200000,
+        "accountedTokens": 10,
+        "reservedEstimatedTokens": 4045,
+        "inFlightReservedTokens": 0,
+        "providerUsageSettledTokens": 10,
+        "providerUsageLowerBoundTokens": 10,
+        "conservativeEstimatedTokens": 0,
+        "maxTransportAttempts": 1,
+        "providerSettledCalls": 1,
+        "conservativeEstimateCalls": 0,
+        "unknownUsageAttempts": 0,
+        "finalAnswerReserveTokens": 0,
+        "finalizationAttempted": true
+      },
+      "checks": {
+        "status": "skipped",
+        "counts": null
+      },
+      "changedPaths": []
+    },
+    "empty-budget": {
+      "localTaskId": "ff3774065d64421b82aa5f3742b5b67f",
+      "gatewayTaskId": "empty-budget",
+      "queue": {
+        "executionId": "9bce2dfba4f74d12bab508e7d797099a",
+        "status": "terminated",
+        "queuedAt": "2026-12-11T06:34:59.484498+00:00",
+        "startedAt": "2026-12-11T06:35:24.414655+00:00",
+        "finishedAt": "2026-12-11T06:35:35.916717+00:00",
+        "reason": "agent_budget_exhausted"
+      },
+      "stopReason": "agent_budget_exhausted",
+      "events": [
+        {
+          "type": "gateway_request",
+          "gatewayTaskId": "empty-budget",
+          "gatewayRequestId": "97ea30e6-f67d-475f-b1f0-145be4bdd937",
+          "budgetRequestId": 1,
+          "step": 1
+        },
+        {
+          "type": "gateway_response",
+          "gatewayTaskId": "empty-budget",
+          "gatewayRequestId": "97ea30e6-f67d-475f-b1f0-145be4bdd937",
+          "attemptId": null,
+          "budgetStatus": null,
+          "usageSource": "unknown",
+          "providerTokens": null,
+          "httpStatus": 429,
+          "errorCode": "agent_budget_exhausted",
+          "budgetRequestId": 1,
+          "step": 1
+        },
+        {
+          "type": "evaluation_budget_settlement",
+          "mode": "normal",
+          "requestEstimateTokens": 4045,
+          "providerUsageTokens": null,
+          "providerUsageLowerBoundTokens": 0,
+          "transportFailureSeen": true,
+          "attemptsAccounted": 1,
+          "unknownUsageAttempts": 1,
+          "accountedTokens": 4045,
+          "usageAboveRequestEstimateTokens": 0,
+          "accountingSource": "conservative_preflight_estimate",
+          "cumulativeAccountedTokens": 4045,
+          "hardLimitTokens": 200000,
+          "inFlightReservedTokens": 0,
+          "heldFinalizationTokens": 1510,
+          "budgetRequestId": 1,
+          "step": 1
+        }
+      ],
+      "tokenAccounting": {
+        "version": 4,
+        "method": "provider_usage_with_conservative_estimates_for_unreported_attempts",
+        "guarantee": "best_effort",
+        "hardLimitTokens": 200000,
+        "accountedTokens": 4045,
+        "reservedEstimatedTokens": 4045,
+        "inFlightReservedTokens": 0,
+        "providerUsageSettledTokens": 0,
+        "providerUsageLowerBoundTokens": 0,
+        "conservativeEstimatedTokens": 4045,
+        "maxTransportAttempts": 1,
+        "providerSettledCalls": 0,
+        "conservativeEstimateCalls": 1,
+        "unknownUsageAttempts": 1,
+        "finalAnswerReserveTokens": 0,
+        "finalizationAttempted": false
+      },
+      "checks": {
+        "status": "skipped",
+        "counts": null
+      },
+      "changedPaths": []
+    },
+    "missing-usage-worker": {
+      "localTaskId": "8cf4f9f0f7444dddbba125e467cad2ff",
+      "gatewayTaskId": "missing-usage-worker",
+      "queue": {
+        "executionId": "82c24a8f126e475bab0ba94249383f80",
+        "status": "terminated",
+        "queuedAt": "2026-12-11T06:35:01.738198+00:00",
+        "startedAt": "2026-12-11T06:35:24.904122+00:00",
+        "finishedAt": "2026-12-11T06:35:37.164069+00:00",
+        "reason": "agent_reported_finished"
+      },
+      "stopReason": "agent_reported_finished",
+      "events": [
+        {
+          "type": "gateway_request",
+          "gatewayTaskId": "missing-usage-worker",
+          "gatewayRequestId": "b54d5d52-9572-4dcb-b9ff-169e0808545b",
+          "budgetRequestId": 1,
+          "step": 1
+        },
+        {
+          "type": "gateway_response",
+          "gatewayTaskId": "missing-usage-worker",
+          "gatewayRequestId": "b54d5d52-9572-4dcb-b9ff-169e0808545b",
+          "attemptId": "34f1ca27632fb94eeab09ff7fd15b5f8a1599ad46a2ffa1d414e10e895198a6e",
+          "budgetStatus": "unknown",
+          "usageSource": "estimated",
+          "providerTokens": null,
+          "httpStatus": 200,
+          "errorCode": null,
+          "budgetRequestId": 1,
+          "step": 1
+        },
+        {
+          "type": "model_usage",
+          "available": false,
+          "usage": {},
+          "gatewayProviderTokens": null,
+          "usageSource": "estimated",
+          "budgetRequestId": 1,
+          "step": 1
+        },
+        {
+          "type": "evaluation_budget_settlement",
+          "mode": "normal",
+          "requestEstimateTokens": 4047,
+          "providerUsageTokens": null,
+          "providerUsageLowerBoundTokens": 0,
+          "transportFailureSeen": false,
+          "attemptsAccounted": 1,
+          "unknownUsageAttempts": 1,
+          "accountedTokens": 4047,
+          "usageAboveRequestEstimateTokens": 0,
+          "accountingSource": "conservative_preflight_estimate",
+          "cumulativeAccountedTokens": 4047,
+          "hardLimitTokens": 200000,
+          "inFlightReservedTokens": 0,
+          "heldFinalizationTokens": 1512,
+          "budgetRequestId": 1,
+          "step": 1
+        },
+        {
+          "type": "decision",
+          "step": 1,
+          "action": "finish",
+          "args": {
+            "answer": "Read-only integration observation."
+          },
+          "tool_call_id": "call-missing-usage-worker-1"
+        }
+      ],
+      "tokenAccounting": {
+        "version": 4,
+        "method": "provider_usage_with_conservative_estimates_for_unreported_attempts",
+        "guarantee": "best_effort",
+        "hardLimitTokens": 200000,
+        "accountedTokens": 4047,
+        "reservedEstimatedTokens": 4047,
+        "inFlightReservedTokens": 0,
+        "providerUsageSettledTokens": 0,
+        "providerUsageLowerBoundTokens": 0,
+        "conservativeEstimatedTokens": 4047,
+        "maxTransportAttempts": 1,
+        "providerSettledCalls": 0,
+        "conservativeEstimateCalls": 1,
+        "unknownUsageAttempts": 1,
+        "finalAnswerReserveTokens": 0,
+        "finalizationAttempted": true
+      },
+      "checks": {
+        "status": "skipped",
+        "counts": null
+      },
+      "changedPaths": []
+    }
+  }
+}
