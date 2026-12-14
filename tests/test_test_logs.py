@@ -38,7 +38,11 @@ class TestLogTest(unittest.TestCase):
         with patch("repo_agent.core.tools.subprocess.run", return_value=subprocess.CompletedProcess([], 0, stdout, stderr)):
             first = self.tools.run_tests("test_fixture.py")
             second = self.tools.run_tests("test_fixture.py")
-        self.assertTrue(first["passed"])
+        for result in (first, second):
+            self.assertEqual(0, result["execution"]["exit_code"])
+            self.assertFalse(result["passed"])
+            self.assertEqual("unknown", result["check_status"])
+            self.assertEqual("TEST_EVIDENCE_UNAVAILABLE", result["check_reason"])
         self.assertEqual(6000, len(first["output"]))
         self.assertTrue(first["output_truncated"])
         meta = self.metadata(first)
@@ -50,6 +54,19 @@ class TestLogTest(unittest.TestCase):
         self.assertNotIn("begin-stdout", first["output"])
         self.assertNotEqual(first["test_log"]["id"], second["test_log"]["id"])
         self.assertEqual([], list(self.repo.iterdir()))
+
+    def test_large_output_with_passing_summary_preserves_evidence(self):
+        stdout = b"begin-stdout\n" + b"A" * 9000 + b"\n1 passed in 0.10s\n"
+        stderr = b"B" * 7000
+        completed = subprocess.CompletedProcess([], 0, stdout, stderr)
+        with patch("repo_agent.core.tools.subprocess.run", return_value=completed):
+            result = self.tools.run_tests("test_fixture.py")
+        self.assertTrue(result["passed"])
+        self.assertEqual("text", result["test_evidence"]["source"])
+        self.assertEqual("B" * 6000, result["output"])
+        meta = self.metadata(result)
+        self.assertEqual(stdout, Path(meta["stdout"]["path"]).read_bytes())
+        self.assertEqual(stderr, Path(meta["stderr"]["path"]).read_bytes())
 
     def test_failure_and_timeout_keep_output_and_actual_test_outcome(self):
         with patch("repo_agent.core.tools.subprocess.run", return_value=subprocess.CompletedProcess([], 1, b"failed", b"details")):

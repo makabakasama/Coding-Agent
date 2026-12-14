@@ -12,13 +12,7 @@ from repo_agent.core.decisions import Decision
 from repo_agent.core.tools import RepoTools
 
 
-class FakeModel:
-    def __init__(self, decisions):
-        self.decisions = iter(decisions)
-        self.requests = []
-    def decide(self, messages):
-        self.requests.append([message.copy() for message in messages])
-        return Decision(**next(self.decisions))
+from tests.scripted_model import ScriptedModel as FakeModel
 
 
 class ToolsTest(unittest.TestCase):
@@ -205,14 +199,14 @@ class ToolsTest(unittest.TestCase):
 
         self.assertEqual("agent_reported_finished", result["status"], result)
         final_request = model.requests[-1]
-        self.assertEqual(18, len(final_request))  # system + task + eight complete tool exchanges
+        model.assert_complete()
         self.assertEqual("system", final_request[0]["role"])
         self.assertIn("Coding task:\nInspect add", final_request[1]["content"])
-        first_call = final_request[2]["tool_calls"][0]
-        self.assertEqual("search_code", first_call["function"]["name"])
-        self.assertEqual("tool", final_request[3]["role"])
-        self.assertEqual(first_call["id"], final_request[3]["tool_call_id"])
-        first_result = json.loads(final_request[3]["content"])
+        calls = [m["tool_calls"][0] for m in final_request if m["role"] == "assistant"]
+        self.assertEqual(["search_code"] + ["read_file"] * 7, [c["function"]["name"] for c in calls])
+        replies = [m for m in final_request if m["role"] == "tool"]
+        self.assertEqual([c["id"] for c in calls], [m["tool_call_id"] for m in replies])
+        first_result = json.loads(replies[0]["content"])
         self.assertIn("return a - b", first_result["data"]["matches"][0]["text"])
 
     def test_loop_preserves_complete_large_tool_observation(self):
@@ -225,7 +219,12 @@ class ToolsTest(unittest.TestCase):
         result = Agent(model, self.tools, trace_dir=Path(self.tmp.name) / "trace").run("Inspect long file")
 
         self.assertEqual("agent_reported_finished", result["status"], result)
-        observation_text = model.requests[-1][-1]["content"]
+        model.assert_complete()
+        request = model.requests[-1]
+        call, = [m["tool_calls"][0] for m in request if m["role"] == "assistant"]
+        self.assertEqual("read_file", call["function"]["name"])
+        observation_text, = [m["content"] for m in request
+                             if m["role"] == "tool" and m["tool_call_id"] == call["id"]]
         self.assertGreater(len(observation_text), 12000)
         observation = json.loads(observation_text)
         self.assertTrue(observation["ok"])
