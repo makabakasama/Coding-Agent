@@ -229,22 +229,33 @@ def failure_record_kind(exception):
     return 'runtime_exception'
 
 
+# In pytest's short summary the parameter id can itself contain " - " or " | ".
+# Leave ambiguous or unclosed brackets unmatched rather than inventing a node.
+_PYTEST_NODE = re.compile(r'[^\s\[\]]+(?:\[[^\[\]\r\n]*\])?(?= - |$)')
+
+
 def repository_failure_records(config, output):
     if config['repo'] == 'django/django':
         heading = r'(?m)^(?:FAIL|ERROR): (.+)$'
     elif config['repo'] == 'sympy/sympy':
         heading = r'(?m)^_{2,}\s+([^\n]+\.py:[^\s]+)\s+_{2,}$'
     else:
-        heading = r'(?m)^(?:FAILED|ERROR) (\S+(?: - [^\n]+)?)$'
+        heading = r'(?m)^(?:FAILED|ERROR) ([^\r\n]+)\r?$'
     sections = re.split(heading, output)
     failures = []
     for name, body in zip(sections[1::2], sections[2::2]):
         detail = primary_exception(body)
-        if detail or config['repo'] not in {'django/django', 'sympy/sympy'} and ' - ' in name:
+        test = name
+        if config['repo'] not in {'django/django', 'sympy/sympy'}:
+            node = _PYTEST_NODE.match(name)
+            if not node:
+                continue
+            test = node.group()
+        if detail or test != name:
             diagnostic = failure_diagnostic(config, body)
             diagnostic.pop('traceback')
             exception = diagnostic['exception'] or (detail.partition(':')[0] if detail else None)
-            failures.append({'test': name, 'kind': failure_record_kind(exception), 'diagnostic': diagnostic,
+            failures.append({'test': test, 'kind': failure_record_kind(exception), 'diagnostic': diagnostic,
                              'evidence': f'{name} | {detail}' if detail else name})
     return failures
 
@@ -524,6 +535,13 @@ def interpret_execution(config, receipt, output, *, truncated=False, report=None
     return result
 
 
+def _failed_tests(result):
+    records = result.get('failure_records', [])
+    if not records or [item.get('evidence') for item in records] != result['failure_evidence']:
+        return set()
+    return {item['test'] for item in records} if all(item.get('test') for item in records) else set()
+
+
 def classify_result(baseline, candidate):
     evidence = {'candidate': 'test-output.txt', 'baseline': 'baseline/test-output.txt' if baseline else None}
     stages = {'startup', 'infrastructure'}
@@ -547,8 +565,9 @@ def classify_result(baseline, candidate):
         current = set(candidate['failure_evidence'])
         if current <= previous:
             code, reason = 'BASELINE_FAILURE', 'All observed candidate failures also occurred on base'
-        elif any(item.split(' | ', 1)[0] not in {failure.split(' | ', 1)[0] for failure in previous}
-                 for item in current) and candidate['check_kind'] == 'existing_repository_tests':
+        elif (candidate['check_kind'] == 'existing_repository_tests'
+              and (previous_tests := _failed_tests(baseline))
+              and _failed_tests(candidate) - previous_tests):
             code, reason = 'REGRESSION', 'Candidate introduced a failure in a test that did not fail on base'
         else:
             code, reason = 'UNKNOWN', 'Candidate failure evidence differs from base; review both logs'

@@ -4,6 +4,18 @@
 
 更新日期：2026-12-07（北京时间）。v0.7 已通过合并集成复验和本机冻结恢复校验。见[本机冻结记录](v0.7/freeze-closeout-20261125.md)和[工程状态](status.md)。
 
+## Phase 7 · 失败归因离线评测计划（2026-12-15）
+
+以 Coding-Agent `main` 的 `f4a9fdb` 为基线。通过[失败归因评测](evaluation/phase7-failure-attribution.md)分别回答两个问题：候选改动是否引入新的测试失败？Agent 遇到异常后是否恢复，最终为何停止？
+
+| 边界 | 验收方法 |
+|---|---|
+| [检查结果解释和对照](../repo_agent/core/check_execution.py) | 核对退出码、具名测试、证据完整性、超时和启动异常。固定候选失败，改变基线可用性及结果。分别比较相同失败、同一节点断言变化和新增失败节点，证据不足时保留 `UNKNOWN`。 |
+| [本地开发检查](../repo_agent/backend/services/local_development_checks.py) | 在临时仓库运行真实 pytest，按日志 ID 关联冻结基线和候选，独立核对 JUnit、文件哈希、执行回执和保存的分类。检查执行期间源码变化对结论的影响。 |
+| [Agent.run](../repo_agent/core/agent.py) 与[交付判据](../repo_agent/core/check_quality.py) | 用固定决策构造相同的早期错误和不同的结局。按轨迹核对错误、反馈、恢复、终止原因和验收状态。模型自报完成与独立验收分开记录。 |
+
+每轮使用独立进程和临时目录，执行两轮并回归前序离线场景。产品返回的 `INFRA_ERROR` 与评测环境故障 `INFRA` 分列。保留原始失败证据、测试版本和复跑命令。只验证现有接口能支持的结论，不接入真实模型或外部服务。
+
 ## Phase 6 · 轨迹与证据完整性离线评测计划（2026-12-15）
 
 以 Coding-Agent `main` 的 `e7a844b` 为基线。Phase 4 的 CM10 已验证不同任务的模型输入相互隔离，但观察到同一个 Agent 会把两次运行写入同一文件。本轮在[验收记录](evaluation/phase6-trace-integrity.md)中核对每次调用结束后的轨迹归属。`result.trace` 应继续唯一指向该次运行的记录，后续调用不得改变原始字节。
