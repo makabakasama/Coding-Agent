@@ -4,6 +4,19 @@
 
 更新日期：2026-12-07（北京时间）。v0.7 已通过合并集成复验和本机冻结恢复校验。见[本机冻结记录](v0.7/freeze-closeout-20261125.md)和[工程状态](status.md)。
 
+## Phase 6 · 轨迹与证据完整性离线评测计划（2026-12-15）
+
+以 Coding-Agent `main` 的 `e7a844b` 为基线。Phase 4 的 CM10 已验证不同任务的模型输入相互隔离，但观察到同一个 Agent 会把两次运行写入同一文件。本轮在[验收记录](evaluation/phase6-trace-integrity.md)中核对每次调用结束后的轨迹归属。`result.trace` 应继续唯一指向该次运行的记录，后续调用不得改变原始字节。
+
+| 边界 | 验收方法 |
+|---|---|
+| [Agent 的路径分配和写入](../repo_agent/core/agent.py#L22) | 在同一目录对比复用实例和独立实例。冻结首次结果、文件字节和哈希，第二次运行后按每份结果重新读取。保留[实验运行器预先写入的首轮路径](../repo_agent/experimentation/experiment_runner.py#L80)。 |
+| [Agent.run](../repo_agent/core/agent.py#L105) | 核对请求指纹、步骤、调用与观察、文件和检查回执。分别追踪正常结束、预算耗尽与模型异常，模型报告完成不能替代独立评分。 |
+| [RecordedAgent._record](../repo_agent/backend/services/task_execution.py#L69) | 用虚构标记检查本地脱敏记录与事件摘要，区分原始输入、私有轨迹和对外事件的内容边界。 |
+| [实验材料导出](../repo_agent/experimentation/experiment_artifacts.py#L70) | 在合成仓库核对编辑哈希链、终态和破损记录。产品读取路径的拒绝结果与测试裁判识别副本篡改的能力分开报告。 |
+
+按 TI 场景分列通过、失败、基础设施异常和未覆盖。先在独立目录复现两轮，确认串写后限定修复范围为同一实例顺序运行的轨迹分配。保留原失败证据和原版测试，再复测对照、完整两轮及前序回归。并发复用、通用轨迹回放、历史文件迁移、真实模型调用不在范围内。
+
 ## Phase 5 · 任务进度与完成判定离线评测计划（2026-12-15）
 
 [验收记录](evaluation/phase5-progress-completion.md)列出 19 个场景、两轮判分及合并回归结果。
@@ -15,7 +28,7 @@
 | [决策参数](../repo_agent/core/decisions.py#L51) 与 [RunProgress.update](../repo_agent/core/progress.py#L85) | 区分参数格式错误与计划状态冲突。检查稳定 ID 和目标、合法引用、阻塞与重新打开，非法修订不得污染已保存的进度。 |
 | [观察与证据时效](../repo_agent/core/progress.py#L26) | 业务代码、临时检查和环境变化分别核对。真实编辑后重跑测试，检查通过的旧引用是否仍然过期，计划是否必须更新。 |
 | [检查汇总](../repo_agent/core/check_quality.py#L286) 与 [完成条件](../repo_agent/core/progress.py#L168) | 复核[曾出现的跨目标问题](v0.7/agent-failure-diagnosis-20261125.md)。同版本 A 失败、B 通过时检查整体判定，另用 A 复测通过作对照。 |
-| [Agent.run](../repo_agent/core/agent.py#L193) 与 [delivery_verdict](../repo_agent/core/check_quality.py#L278) | 对照真实工作区和回执，检查完成拒绝理由、下一轮反馈、恢复、异常及步数耗尽。分列执行状态、模型声明、局部验证和待审查事项。 |
+| [Agent.run](../repo_agent/core/agent.py#L203) 与 [delivery_verdict](../repo_agent/core/check_quality.py#L278) | 对照真实工作区和回执，检查完成拒绝理由、下一轮反馈、恢复、异常及步数耗尽。分列执行状态、模型声明、局部验证和待审查事项。 |
 
 每个场景须给出可核查的预期和实际证据。程序能检查观察引用的来源和版本，无法仅凭引用或完成声明证明需求已满足。直接注入检查记录的组件测试与真实执行路径分别标明。两轮独立进程和临时目录分别计分，按实际节点列出前序回归，复用项不重复计入总数。
 
@@ -41,7 +54,7 @@
 | 评测边界 | 判据和证据 |
 |---|---|
 | [请求构造](../repo_agent/core/provider.py#L248) | 捕获实际序列化请求，核对工具集合、参数、输出限制和输入字节上限。超限不得进入传输。 |
-| [原生决策](../repo_agent/core/decisions.py#L243) 与 [Agent.run](../repo_agent/core/agent.py#L161) | 通过真实工具结果核对下一轮消息的角色和调用 ID。畸形调用和截断不得触发工具，区分可反馈的 DecisionError 与终止本轮的 ProviderError。 |
+| [原生决策](../repo_agent/core/decisions.py#L243) 与 [Agent.run](../repo_agent/core/agent.py#L170) | 通过真实工具结果核对下一轮消息的角色和调用 ID。畸形调用和截断不得触发工具，区分可反馈的 DecisionError 与终止本轮的 ProviderError。 |
 | [传输重试](../repo_agent/core/provider.py#L145) | 同时核对请求字节、尝试事件、决策步数、调度次数和落盘内容。后续请求重试不得重放成功编辑。 |
 | [流式响应](../repo_agent/core/provider.py#L173) | 核对 SSE 工具参数拼接、结束标志、收到部分事件后断流的结果和尝试次数。聊天服务[优先选择流式入口](../repo_agent/backend/services/chat_execution.py#L54)，不计入 Agent.run 的流式覆盖。 |
 

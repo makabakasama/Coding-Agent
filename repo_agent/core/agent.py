@@ -28,7 +28,12 @@ class Agent:
         self.max_steps = max_steps
         self.token_budget = token_budget
         trace_dir.mkdir(parents=True, exist_ok=True)
-        self.trace_path = trace_dir / f"run_{datetime.now(timezone.utc):%Y%m%dT%H%M%S}_{uuid.uuid4().hex[:8]}.jsonl"
+        self.trace_path = self._new_trace_path(trace_dir)
+        self._run_started = False
+
+    @staticmethod
+    def _new_trace_path(trace_dir: Path) -> Path:
+        return trace_dir / f"run_{datetime.now(timezone.utc):%Y%m%dT%H%M%S}_{uuid.uuid4().hex[:8]}.jsonl"
 
     def _record(self, item: dict):
         with self.trace_path.open("a", encoding="utf-8") as f:
@@ -98,6 +103,10 @@ class Agent:
                              decision.feedback_message(observation)))
 
     def run(self, task: str) -> dict:
+        # ExperimentRunner records the first path before calling run.
+        if self._run_started:
+            self.trace_path = self._new_trace_path(self.trace_path.parent)
+        self._run_started = True
         definitions = getattr(self.model, 'get_tool_definitions', lambda: TOOL_DEFINITIONS)()
         context = RunContext(SYSTEM_PROMPT, task, definitions)
         progress = RunProgress()
