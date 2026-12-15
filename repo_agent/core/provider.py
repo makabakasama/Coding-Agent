@@ -211,7 +211,13 @@ class OpenAICompatibleProvider:
                                         self._event_sink({'type': 'model_text', 'text': message['content']})
                                         published = time.monotonic()
                                 for call in delta.get('tool_calls') or []:
-                                    index = call['index']
+                                    if not isinstance(call, dict):
+                                        raise ProviderError('Model stream returned an invalid tool call fragment')
+                                    index = call.get('index')
+                                    if type(index) is not int or index < 0:
+                                        raise ProviderError('Model stream returned an invalid tool call index')
+                                    if call.get('type', 'function') != 'function':
+                                        raise ProviderError('Model stream returned an invalid tool call type')
                                     target = calls.setdefault(index, {'id': '', 'type': 'function',
                                                                      'function': {'name': '', 'arguments': ''}})
                                     target['id'] += call.get('id') or ''

@@ -4,6 +4,51 @@
 
 更新日期：2026-12-07（北京时间）。v0.7 已通过合并集成复验和本机冻结恢复校验。见[本机冻结记录](v0.7/freeze-closeout-20261125.md)和[工程状态](status.md)。
 
+## Phase 5 · 任务进度与完成判定离线评测计划（2026-12-15）
+
+[验收记录](evaluation/phase5-progress-completion.md)列出 19 个场景、两轮判分及合并回归结果。
+
+目标是核对每次进度修订引用了什么事实、这些事实是否仍有效，以及 Agent 为什么继续或结束。以 `main` 的 `5ac592a` 加 Phase 3、4 本地改动为基线。固定决策通过模型输入获取引用，不接入真实模型、数据库或外部评测。
+
+| 评测边界 | 需要验证的行为 |
+|---|---|
+| [决策参数](../repo_agent/core/decisions.py#L51) 与 [RunProgress.update](../repo_agent/core/progress.py#L85) | 区分参数格式错误与计划状态冲突。检查稳定 ID 和目标、合法引用、阻塞与重新打开，非法修订不得污染已保存的进度。 |
+| [观察与证据时效](../repo_agent/core/progress.py#L26) | 业务代码、临时检查和环境变化分别核对。真实编辑后重跑测试，检查通过的旧引用是否仍然过期，计划是否必须更新。 |
+| [检查汇总](../repo_agent/core/check_quality.py#L286) 与 [完成条件](../repo_agent/core/progress.py#L168) | 复核[曾出现的跨目标问题](v0.7/agent-failure-diagnosis-20261125.md)。同版本 A 失败、B 通过时检查整体判定，另用 A 复测通过作对照。 |
+| [Agent.run](../repo_agent/core/agent.py#L193) 与 [delivery_verdict](../repo_agent/core/check_quality.py#L278) | 对照真实工作区和回执，检查完成拒绝理由、下一轮反馈、恢复、异常及步数耗尽。分列执行状态、模型声明、局部验证和待审查事项。 |
+
+每个场景须给出可核查的预期和实际证据。程序能检查观察引用的来源和版本，无法仅凭引用或完成声明证明需求已满足。直接注入检查记录的组件测试与真实执行路径分别标明。两轮独立进程和临时目录分别计分，按实际节点列出前序回归，复用项不重复计入总数。
+
+## Phase 4 · 上下文管理离线评测计划（2026-12-15）
+
+[验收记录](evaluation/phase4-context-management.md)包括两轮正式结果、合并回归和离线复跑命令。
+
+目标是查清模型每次收到的内容从哪里来、哪些必须保留、哪些允许省略。基线为 `main` 的 `5ac592a` 加 Phase 3 已验收的本地改动。沿用 pytest，分别测单次编码任务和跨轮聊天。前者追加历史并替换状态，后者在输入预算约束下选择历史。
+
+| 入口 | 核验方式 | 关键失败 |
+|---|---|---|
+| [RunContext.extend、observe、assemble](../repo_agent/core/context.py#L29) | 复用 [AL02–04](../tests/test_scripted_agent_loop.py#L135) 和 [AL11–12](../tests/test_scripted_agent_loop.py#L239)。改变原输入和已返回的嵌套内容，独立重算实际请求、前缀、工具定义的哈希和字符数 | 污染历史、跨任务串入、旧状态累积、调用与结果错配 |
+| [build_chat_context](../repo_agent/core/chat_context.py#L43) | 按[用户输入的轮次顺序](../repo_agent/backend/repositories/chat_store.py#L406)构造排队对话。对照跨会话、乱序、超过截止点和空重试，逐条核对来源和当前授权 | 丢失已有证据、纳入未来消息、把历史权限当成本轮权限 |
+| [ChatExecution._history_observations](../repo_agent/backend/services/chat_execution.py#L108) | 在临时目录放入可核对的历史轨迹，验证文件哈希、调用配对、近期和问题相关结果的选择 | 把损坏证据或错配结果送入上下文 |
+| [ChatExecution._bounded_context](../repo_agent/backend/services/chat_execution.py#L191) | 固定计数器作为依赖，比较预算边界两侧的完整消息、来源、被省略的轮次及消息和观察 ID | 拆散同轮问答、删除必要证据、无法容纳时仍返回超限输入 |
+
+两轮使用新进程和独立目录。场景下全部变体通过才计 PASS，夹具或环境故障单列 INFRA。复用的 AL 测试另标来源，不重复累加。核对源码哈希、JUnit、日志、模型输入和合成工作区，回归 TE、AL、PP。真实分词器、数据库查询、在线模型和模型是否理解上下文均不在本轮范围。
+
+## Phase 3 · Provider 协议离线评测计划（2026-12-15）
+
+[验收报告](evaluation/phase3-provider-protocol.md)保留了修复前后两组结果。方案基于 Coding-Agent `main` 的 `5ac592a`。Phase 2 的脚本直接提供 Decision，本轮在 HTTP 传输边界注入固定 JSON、SSE 字节和异常，验证真实 Provider 如何产生决策、文本或错误。所有输入使用合成数据，禁用真实模型请求。优先复用现有 Provider、重试及流式测试，新增用例只补尚无独立断言的行为。
+
+| 评测边界 | 判据和证据 |
+|---|---|
+| [请求构造](../repo_agent/core/provider.py#L248) | 捕获实际序列化请求，核对工具集合、参数、输出限制和输入字节上限。超限不得进入传输。 |
+| [原生决策](../repo_agent/core/decisions.py#L243) 与 [Agent.run](../repo_agent/core/agent.py#L161) | 通过真实工具结果核对下一轮消息的角色和调用 ID。畸形调用和截断不得触发工具，区分可反馈的 DecisionError 与终止本轮的 ProviderError。 |
+| [传输重试](../repo_agent/core/provider.py#L145) | 同时核对请求字节、尝试事件、决策步数、调度次数和落盘内容。后续请求重试不得重放成功编辑。 |
+| [流式响应](../repo_agent/core/provider.py#L173) | 核对 SSE 工具参数拼接、结束标志、收到部分事件后断流的结果和尝试次数。聊天服务[优先选择流式入口](../repo_agent/backend/services/chat_execution.py#L54)，不计入 Agent.run 的流式覆盖。 |
+
+工具子集需按入口判分。`decide_with_tools` 负责构造受限请求，[预算包装层](../repo_agent/core/coding_budget.py#L288) 校验收尾决策。聊天的 [\_respond](../repo_agent/core/provider.py#L331) 自行核对返回工具名。只看到请求声明了子集，不能据此认定已阻止越权执行。
+
+验收分两步。先用两个独立进程和临时目录执行相同场景，按 PP 场景和 pytest 变体分别统计。再复核日志、JUnit、源码哈希和 Phase 1、Phase 2 回归。任何越界调用、伪完成或重复写入都阻断验收。夹具错误单列 INFRA，跳过和未实测路径单列未覆盖。仅评估本地协议行为，真实服务执行限制、实际计费和模型决策质量不在范围内。
+
 ## 项目目标
 
 面向 Python 后端 / AI 应用开发求职，形成可演示、可解释、可核验的简历项目。
