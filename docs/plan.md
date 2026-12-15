@@ -1,5 +1,7 @@
 # Coding-Agent 项目推进计划
 
+2026-12-15 组件级评测已修复 TE22 命令超时后的子进程残留，沿用原判据完成两轮 Windows 验收及 WSL 定向验证。见[评测结果](evaluation/component-evaluation-main-20261214.md)。
+
 更新日期：2026-12-07（北京时间）。v0.7 已通过合并集成复验和本机冻结恢复校验。见[本机冻结记录](v0.7/freeze-closeout-20261125.md)和[工程状态](status.md)。
 
 ## 项目目标

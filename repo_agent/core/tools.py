@@ -17,6 +17,7 @@ import tempfile
 import time
 import uuid
 
+from repo_agent.core.check_process import run_check_command
 from repo_agent.infrastructure.run_evidence import sha256
 
 SKIP_DIRS = {".git", ".venv", "venv", "node_modules", ".mypy_cache",
@@ -805,14 +806,16 @@ class RepoTools:
                                        'for name in sys.argv[1:]:\n'
                                        '    compile(Path(name).read_bytes(), name, "exec")')
                     metadata['syntax_command'] = [self.test_python, '-c', compile_sources, *changed_python]
-                    result = subprocess.run(metadata['syntax_command'],
-                                            cwd=self.root, capture_output=True, env=environment,
-                                            timeout=self.test_timeout)
+                    result = run_check_command(
+                        metadata['syntax_command'], cwd=self.root, env=environment, timeout=self.test_timeout)
                     syntax_failed = result.returncode != 0
                 if not syntax_failed:
+                    remaining = self.test_timeout - (time.monotonic() - started)
+                    if remaining <= 0:
+                        stage = 'syntax' if changed_python else 'setup'
+                        raise subprocess.TimeoutExpired(command, self.test_timeout)
                     stage = 'launch'
-                    result = subprocess.run(command, cwd=self.root, capture_output=True, env=environment,
-                                            timeout=max(0.001, self.test_timeout - (time.monotonic() - started)))
+                    result = run_check_command(command, cwd=self.root, env=environment, timeout=remaining)
                     stage = 'tests'
                 code, stdout, stderr = result.returncode, result.stdout, result.stderr
             except subprocess.TimeoutExpired as exc:

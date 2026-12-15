@@ -1,5 +1,7 @@
 # Phase 2 · Scripted Agent Loop 离线评测
 
+> 本文保留原工作区的历史结果。固定 main 上的两轮独立复测及接口差异见 [main 验收记录](component-evaluation-main-20261214.md)。
+
 2026-12-14，Windows，HEAD cbc5e4eaafa5e341c7103abed71112849e64b207 加本机未提交变更。测试用 Python 3.12.14、pytest 9.1.1、Git 2.40.0.windows.1。只增加或改动测试与文档。未启动真实模型、计费请求、Terminal-Bench 或容器。以下源码路径相对仓库根，行号对应本次工作区。
 
 **结果**　AL01–AL12 两轮分别 12/12 PASS，另有脚本自测各 3/3 PASS。相同机器与依赖，独立 Python 进程、pytest 临时根、逐案新建 Git 目录、Agent、工具、脚本及日志。两轮分别为 6.06s 和 5.97s。这里验证给定决策后循环执行的行为，无法据此推断模型能否自主修复。

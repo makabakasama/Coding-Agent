@@ -1,5 +1,7 @@
 # Phase 1 · Tool Execution 组件评测设计
 
+> 本文保留设计时状态。TE01–24 的实现位置、两轮结果和超时缺陷修复证据见 [main 验收记录](component-evaluation-main-20261214.md)。
+
 2026-12-14｜源码审查、已有测试基线与计划。新用例尚未实现。基于 HEAD cbc5e4eaafa5e341c7103abed71112849e64b207 **加当前工作区**，包含已修改的 agent.py、progress.py 等和未跟踪的 terminal_*.py。行号指本次工作区，不能仅凭 HEAD 重建。下文 core/、backend/、evaluation/ 相对 repo_agent/，tests/ 相对项目根。
 
 建议主测本地 TaskRepoTools.execute，辅以 RepoTools 和原生解析边界。若只直接测 RepoTools，会漏掉任务写范围、冻结目标和运行时审计。若从 Agent.run 起测，又会把上下文、决策预算和完成条件带进来。单列 Harbor 适配器，不能把其 shell 能力算给本地工具。
