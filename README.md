@@ -9,7 +9,7 @@
 - **工作台验收**。两名管理员并发放行同一申请时只创建一条调度记录。11 月 25 日的集成复验通过 119 项 Python 测试、67 项前端测试和 8 个 Edge 页面观测点，使用脚本模型验证工作流。[集成验收](docs/v0.7/integration-acceptance-20261125.md)
 - **Agent 评测**。SWE-bench Lite 留出题登记 6 题，启动 5 题，4 题通过官方评分。Terminal-Bench 2.1 新增题池冻结 26 题，启动 25 题，13 题通过；此前 40 题试跑单独统计。[SWE-bench 留出记录](docs/v0.6/harnesstax-sol-holdout-batch-02-result-20261121.md) · [Terminal-Bench 结果与口径](docs/v0.7/terminal-bench-results-20261202.md)
 
-[工程状态](docs/status.md) · [项目计划](docs/plan.md) · [评测入口](evaluation/README.md)
+[工程状态](docs/status.md) · [项目计划](docs/plan.md) · [评测入口](evaluation/README.md) · [组件评测 V1.0](docs/evaluation/README.md)
 
 ## 已有能力
 

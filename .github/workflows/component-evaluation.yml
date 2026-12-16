@@ -1,0 +1,33 @@
+name: Component evaluation
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline:
+    name: Windows / offline components
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - name: Prepare Git for Windows
+        shell: pwsh
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.longpaths true
+          git config --global commit.gpgsign false
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install test dependencies
+        run: python -m pip install --disable-pip-version-check pytest==9.1.1 tzdata
+      - name: Check gate controls and offline components
+        run: python -I -B -X utf8 scripts/check-components.py

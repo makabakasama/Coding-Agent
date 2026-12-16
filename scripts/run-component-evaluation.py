@@ -15,8 +15,8 @@ from xml.etree import ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 CATALOG = ROOT / "tests/component-evaluation.json"
 # Change only with a reviewed update of the selection, never from live collection.
-PIN = "5e456c94c35e8e34c45875a921714daf6924d6ac1a19a4c5a6f9ef003b024025"
-SCOPES = ("all", "mandatory", "TE", "AL", "PP", "CM", "PC", "TI", "FA")
+PIN = "2d7163088357cda1075a77c9ee24fc6fa0277b321fdaca21b9edc06483b9c278"
+SCOPES = ("all", "mandatory", "TE", "AL", "PP", "CM", "PC", "TI", "FA", "RR")
 
 
 def save(path, data):

@@ -1,5 +1,13 @@
 # Coding-Agent 项目状态与推进日志
 
+2026-12-16，[组件评测 V1.0](evaluation/README.md) 固定了 254 个主项的离线基线。[本地与 CI 共用入口](../scripts/check-components.py) 在 Windows、Python 3.12.14 直接解释器和 pytest 9.1.1 下通过。判分自测 24/24（`runs/gate-self-23f088e53c`），主项 254/254，其中强制变体 35/35，另有子测试 66/66（`runs/gate-3952fdad9f`）。已核对 829 条执行事件、JUnit 身份和产物摘要，全量清单与 178 个源文件摘要均与下述两轮一致。
+
+首次精简环境试跑保留在 `runs/gate-6a27e52631`，251 通过、3 失败。两项检查缺少 Asia/Shanghai 时区数据，TE22 在 Windows venv 启动器下观察到中间进程，父 PID 断言失败。工作流安装 tzdata 并使用直接解释器，原断言保留。原始证据只在本机保存。远端按提交号查看 [GitHub Actions](https://github.com/makabakasama/Coding-Agent/actions/workflows/component-evaluation.yml) 的 Windows 作业及检查步骤。本地和远端的离线结果均不衡量真实模型的任务通过率。
+
+2026-12-16，Phase 9 的 RR 组已接入[统一评测入口](../scripts/run-component-evaluation.py)。在 coding-agent 环境运行 `python -I -B scripts/run-component-evaluation.py --scope RR` 可单跑 26 个主项。省略 `--scope RR` 执行全量。TE22、TE23 保留原来的 TE 归属及强制标记，全量各运行一次。
+
+**统一验收**　在 `ea42764` 加接入改动的 Windows 工作树中，两个独立进程各通过 254 个主项（含 35 个强制变体）和 66 个子测试，均无失败、评测环境故障或未覆盖项。第一轮对照 `gate-d4cded9a03`，只新增 24 个 RR 主项。第二轮对照第一轮，无差异。另有 24 项入口自测单列。[接入报告](evaluation/phase9-unified-regression.md)记录迁移和复跑证据。下方 230 项及 RR 单列是接入前的原始结果。
+
 2026-12-16，Phase 9 [异常恢复与运行时可靠性](evaluation/phase9-runtime-reliability.md)在 Windows 离线执行。[RR03](../tests/test_runtime_reliability.py#L132) 在新建文件写入 5 字节后注入 `KeyboardInterrupt`，两轮都留下了 `value`，再次创建被拒。相同位置的 `OSError` 对照能清理。[RepoTools.create_file](../repo_agent/core/tools.py#L447) 现在对两种异常都尝试清理，关闭后再次核对目标类型及文件身份，随后重新抛出原异常。
 
 **验收结果**　修复前两轮各 20 项通过、1 项失败。修复后先用未改动的 RR03 原样复跑 2 项，再补 5 个清理对照。两轮各 26 项通过，含 24 个新增主项和复用的 TE22、TE23。修复前后分别复跑 Phase 8 全量，各 230 个主项、66 个子测试通过。两组结果有重叠，分别统计，Phase 8 清单未改。

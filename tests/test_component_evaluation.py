@@ -1,5 +1,7 @@
 """Synthetic gate controls, excluded from the component denominator."""
 import importlib.util
+import json
+from hashlib import sha256
 from pathlib import Path
 
 import pytest
@@ -12,11 +14,11 @@ spec.loader.exec_module(gate)
 
 
 def test_catalog():
-    expected = dict(all=230, mandatory=35, TE=40, AL=15, PP=44, CM=25, PC=40, TI=16, FA=39)
+    expected = dict(all=254, mandatory=35, TE=40, AL=15, PP=44, CM=25, PC=40, TI=16, FA=39, RR=26)
     for scope, count in expected.items():
         rows = gate.select(scope)
         assert len(rows) == len({r["nodeid"] for r in rows}) == len({tuple(r["junit"]) for r in rows}) == count
-    assert sum(bool(r["components"]) for r in gate.select("all")) == 197
+    assert sum(bool(r["components"]) for r in gate.select("all")) == 221
     assert sum(r.get("subtests", 0) for r in gate.select("all")) == 66
     assert len({r["junit"][1][5:9] for r in gate.select("mandatory")}) == 19
     assert not any("cross_file_delivery_through_saved_task_and_http" in r["nodeid"] for r in gate.select("all"))
@@ -69,6 +71,40 @@ def test_gate(tmp_path, fault):
         assert result["mandatory"][node] == "UNCOVERED"
 
 
+def test_rr_migration():
+    rows = gate.select("all")
+    rr = gate.select("RR")
+    shared = {r["nodeid"] for r in rr} & {r["nodeid"] for r in gate.select("TE")}
+    assert shared == {
+        "tests/tool_execution/test_runtime.py::test_TE22_timeout_reaps_descendants",
+        "tests/tool_execution/test_runtime.py::test_TE23_interrupt_is_recorded_then_propagated",
+    }
+    assert {r["nodeid"] for r in rr if r.get("mandatory")} == shared
+    # Frozen JUnit identities from both RR rounds, independent of the live catalog PIN.
+    identities = json.dumps(sorted(r["junit"] for r in rr), separators=(",", ":"))
+    assert sha256(identities.encode()).hexdigest() == "137b251bb207c9f43350d81353a592dc19cd05cffdd3a54ee5355f42a73b918f"
+
+    # Project out only the intended migration and verify every previous field.
+    previous = []
+    added = []
+    for row in rows:
+        if row["nodeid"].startswith("tests/test_runtime_reliability.py::"):
+            assert row["components"] == ["RR"] and not row.get("subtests")
+            added.append(row["nodeid"])
+        else:
+            previous.append({**row, "components": [c for c in row["components"] if c != "RR"]})
+    assert len(previous) == 230 and len(added) == 24
+    raw = "[\n" + ",\n".join("  " + json.dumps(r) for r in previous) + "\n]\n"
+    assert sha256(raw.encode()).hexdigest() == "5e456c94c35e8e34c45875a921714daf6924d6ac1a19a4c5a6f9ef003b024025"
+
+    def passing(selection):
+        return dict(scope="all", nodes={r["nodeid"]: "PASS" for r in selection},
+                    subtests={r["nodeid"]: r["subtests"] for r in selection if r.get("subtests")})
+
+    assert gate.difference(passing(previous), passing(rows)) == dict(
+        added=sorted(added), removed=[], changed={}, subtests_changed=False)
+
+
 def test_compare():
     old = dict(scope="AL", nodes={"a": "PASS", "b": "FAIL"}, subtests={})
     new = dict(scope="AL", nodes={"b": "PASS", "c": "PASS"}, subtests={})
@@ -79,7 +115,6 @@ def test_compare():
 
 
 def test_bad_collection_never_executes_first_item(tmp_path):
-    import json
     import subprocess
     import sys
 
