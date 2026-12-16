@@ -459,11 +459,19 @@ class RepoTools:
             try:
                 stream.write(data)
                 stream.flush()
-            except OSError:
-                # Remove our partial output only while it still names the file we opened.
-                if p.stat() == os.fstat(stream.fileno()):
+            except (OSError, KeyboardInterrupt):
+                # Closing can release the name on Windows. Recheck it after close,
+                # without following a replacement link or masking the write failure.
+                try:
+                    opened = os.fstat(stream.fileno())
                     stream.close()
-                    p.unlink()
+                    current = p.lstat()
+                    if (opened.st_ino and stat.S_ISREG(current.st_mode)
+                            and not getattr(current, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+                            and os.path.samestat(opened, current)):
+                        p.unlink()
+                except (OSError, ValueError):
+                    pass
                 raise
         self._expire_snapshots(path)
         result = {"path": path, "applied": True, "created": True, "bytes_written": len(data),

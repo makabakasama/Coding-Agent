@@ -1,5 +1,17 @@
 # Coding-Agent 项目状态与推进日志
 
+2026-12-16，Phase 9 [异常恢复与运行时可靠性](evaluation/phase9-runtime-reliability.md)在 Windows 离线执行。[RR03](../tests/test_runtime_reliability.py#L132) 在新建文件写入 5 字节后注入 `KeyboardInterrupt`，两轮都留下了 `value`，再次创建被拒。相同位置的 `OSError` 对照能清理。[RepoTools.create_file](../repo_agent/core/tools.py#L447) 现在对两种异常都尝试清理，关闭后再次核对目标类型及文件身份，随后重新抛出原异常。
+
+**验收结果**　修复前两轮各 20 项通过、1 项失败。修复后先用未改动的 RR03 原样复跑 2 项，再补 5 个清理对照。两轮各 26 项通过，含 24 个新增主项和复用的 TE22、TE23。修复前后分别复跑 Phase 8 全量，各 230 个主项、66 个子测试通过。两组结果有重叠，分别统计，Phase 8 清单未改。
+
+**限制**　关闭报错、身份无法核验或删除被拒时，部分内容可能保留。已验证路径在关闭后被替换时替换文件不受影响。最后一次身份核验与删除之间仍存在并发窗口。只验证了受控中断和不同 Agent 实例的并发隔离，未验证强制终止、断电恢复或同一实例并发。
+
+2026-12-16，Phase 8 已新增[统一离线评测入口](../scripts/run-component-evaluation.py)。在仓库根目录、已安装依赖的 coding-agent 环境中执行 `python scripts/run-component-evaluation.py`。默认按[固定清单](../tests/component-evaluation.json)运行全量，`--scope mandatory` 只验强制项，`--scope AL` 可单跑 Agent Loop 和脚本模型自测。用 `--compare runs/<上次同范围目录>` 比较变化。详见[验收与复跑记录](evaluation/phase8-unified-regression.md)。
+
+**本轮结果**　以 `48a730b` 加本轮评测文件为基线，Windows 两个独立进程、不同临时目录各通过 230 个主项和 66 个子测试，均含 19 个强制场景的 35 个变体。两轮均为 0 FAIL、0 INFRA、0 未覆盖，节点与结果一致。清单在 Phase 7 的 220 项之外补入了 8 项任务进度与 2 项轨迹验收。另跑 23 个准入判分自测，不与组件结果累加。
+
+**证据边界**　目录保护在试跑中误拒了父进程创建的控制台日志，AL 的 15 项均未运行。保留该次 INFRA，修复后原范围通过。子测试按父项核验数量和结果，部分标签重复，不能仅凭标签证明输入唯一。原始材料留在本机 `runs/`。本轮没有调用真实模型，也没有在其他平台跑全量。
+
 2026-12-15，Phase 7 已修复 pytest 失败归因误判。[检查分类器](../repo_agent/core/check_execution.py#L237)单独提取节点名，保留完整失败摘要。相同失败仍归为 `BASELINE_FAILURE`，同一节点的断言变化归为 `UNKNOWN`，新增失败节点归为 `REGRESSION`。三种情况的测试都仍然失败。包含空格、` - ` 和 ` | ` 的参数 ID 纳入对照。两轮均用真实 pytest 输出核对了参数 ID 仅末尾不同的样本，旧版漏报，新版正确识别新增失败。
 
 **验收结果**　在 `f4a9fdb` 上两轮各 31 项通过、2 项失败，固定回执和真实 pytest 均把 `test_calc.py::test_value` 的断言从 `2 == 1` 变为 `0 == 1` 误判成新增失败。修复后原样复跑 FA01、FA02 共 16 项全部通过。扩展后两轮各 39 项通过，均无失败、跳过或评测环境故障。前序回归 188 个主项和 66 个子测试通过，另做 7 项兼容性检查，节点有重叠，分开统计。[评测报告](evaluation/phase7-failure-attribution.md)列出失败基线、离线复跑命令和本机证据索引。
