@@ -11,9 +11,12 @@ from pathlib import Path
 import re
 import subprocess
 import threading
+from time import monotonic_ns
 import traceback
 import sys
 import uuid
+
+from repo_agent.backend.services.task_monitor import Monitor
 
 from repo_agent.core.agent import Agent
 from repo_agent.core.check_quality import delivery_verdict
@@ -62,11 +65,61 @@ from repo_agent.infrastructure.redaction import Redactor
 
 class RecordedAgent(Agent):
     """Only recording hooks change; all decisions and tools use Agent.run."""
-    def __init__(self, *args, recorder, redactor, **kwargs):
+    def __init__(self, *args, recorder, redactor, timing=None, **kwargs):
+        self.timing = timing
         self.recorder, self.redactor = recorder, redactor
         super().__init__(*args, **kwargs)
 
+    def run(self, task):
+        self._step_start = None
+        self._attempt_start = {}
+        try:
+            return super().run(task)
+        finally:
+            self._end_step("interrupted")
+
+    def _end_step(self, outcome):
+        if self._step_start is not None:
+            step, start = self._step_start
+            self._step_start = None
+            self.timing("step", step, outcome, start)
+
+    @contextmanager
+    def _measure(self, component, step):
+        if not self.timing:
+            yield
+            return
+        self.timing(component, step, "started", None)
+        start = monotonic_ns()
+        try:
+            yield
+        except BaseException:
+            self.timing(component, step, "raised", start)
+            raise
+        else:
+            self.timing(component, step, "returned", start)
+
     def _record(self, item):
+        if not self.timing:
+            return self._project(item)
+        kind = item["type"]
+        elapsed = None
+        if kind == "context":
+            self._step_start = item["step"], monotonic_ns()
+        if kind == "model_request_attempt":
+            end = monotonic_ns()
+            key = item["step"], item["attempt"]
+            if item["outcome"] in ("failed", "response_received"):
+                start = self._attempt_start.pop(key, None)
+                if start is not None:
+                    elapsed = (end - start) // 1_000_000
+        self._project(item, elapsed)
+        if kind == "model_request_attempt" and item["outcome"] == "started":
+            self._attempt_start[key] = monotonic_ns()
+        if kind in ("observation", "finish", "finish_rejected", "decision_error", "error"):
+            self._end_step(kind)
+
+    def _project(self, item, elapsed=None):
         clean = self.redactor.private_value(item)
         super()._record(clean)
         event = {"type": item["type"]}
@@ -114,6 +167,8 @@ class RecordedAgent(Agent):
             event["feedback"] = feedback
         if item["type"] == "model_request_attempt":
             event["type"] = "model_attempt"
+            if elapsed is not None:
+                event["durationMs"] = elapsed
         if item['type'] == 'context':
             runtime = item['runtime_state']
             event['progress'] = self.redactor.public_value(runtime['progress'])
@@ -146,6 +201,7 @@ class TaskExecution:
         self.chat_token_limits = None
         self.source = "injected_test_model" if model_factory is not None else "configured_provider"
         self.threads = []
+        self._monitor = Monitor()
 
     def _path(self, path):
         if path.resolve() != path:
@@ -473,6 +529,7 @@ class TaskExecution:
         workspace, identity, config, redactor, model = context
         directory = self._directory(task["taskId"])
         sequence = 0
+        timing_gap = False
         artifacts = []
         agent_result = {"status": "not_run", "steps": 0}
         review = {"status": "unavailable", "changedPaths": [], "outOfScopePaths": [], "protectedChanges": []}
@@ -546,10 +603,14 @@ class TaskExecution:
 
         def event(value):
             nonlocal sequence
-            sequence += 1
+            if timing_gap:
+                value = {**value, "timingGap": True}
             events = self._path(directory / "events")
             events.mkdir(exist_ok=True)
-            write_json(self._path(events / f"{sequence:08d}.json"), {"seq": sequence, "at": now(), **value})
+            write_json(self._path(events / f"{sequence+1:08d}.json"), {"seq": sequence+1, "at": now(), **value})
+            sequence += 1
+            if value["type"] == "timing":
+                return
             # Only event metadata is public here. Prompts, source text, arguments,
             # provider responses and exception messages stay out of the terminal.
             logger.info('task=%s execution=%s event=%s step=%s action=%s phase=%s ok=%s check=%s',
@@ -561,6 +622,15 @@ class TaskExecution:
                 updates['steps'] = value['step']
             if updates:
                 save_state(**updates)
+
+        def timing(component, step, outcome, start):
+            nonlocal timing_gap
+            try:
+                duration = None if start is None else (monotonic_ns() - start) // 1_000_000
+                event(dict(type="timing", component=component, step=step, outcome=outcome, durationMs=duration))
+            except Exception:
+                timing_gap = True
+                logger.warning("Task timing unavailable")
 
         def artifact(identifier, kind, raw):
             target = self._path(directory / "public")
@@ -658,7 +728,7 @@ class TaskExecution:
                 token_budget = self.token_counter_factory(
                     getattr(model, 'model', 'injected-model'), **self.chat_token_limits)
             agent = RecordedAgent(measured or model, tools, trace_dir=directory / "trace", max_steps=state["maxSteps"],
-                                  recorder=event, redactor=redactor, token_budget=token_budget)
+                                  recorder=event, redactor=redactor, timing=timing, token_budget=token_budget)
             agent_result = {"status": "error", "steps": 0}
             agent_result = agent.run(prompt)
             progress = agent_result.get('progress', {})
@@ -812,6 +882,9 @@ class TaskExecution:
                 finally:
                     lock.__exit__(None, None, None)
 
+    def monitor(self, task_id):
+        return self._monitor.read(self, task_id)
+
     def events(self, task_id, after=0, limit=50):
         self.store.get(task_id)
         with self._io():
@@ -823,7 +896,7 @@ class TaskExecution:
                 number = int(path.stem)
                 if number > after:
                     row = read_json(self._path(path))
-                    if row.get("seq") != number or set(row) - {"seq", "at", "type", "phase", "step", "action", "ok", "attempt", "outcome", "feedback", "progress", "budget", "context", "usage", "available"}:
+                    if row.get("seq") != number or set(row) - {"seq", "at", "type", "phase", "step", "action", "ok", "attempt", "outcome", "feedback", "progress", "budget", "context", "usage", "available", "durationMs", "component", "timingGap"}:
                         raise ValueError("Invalid event")
                     rows.append(row)
                     if len(rows) > limit:

@@ -53,6 +53,47 @@ function validConversation(value) {
     && (value.workspaceRef === null || typeof value.workspaceRef === 'string');
 }
 
+function turnMetrics(turn, page) {
+  if (turn.mode === 'execute' || turn.taskId) {
+    return identifier(turn.taskId) && identifier(turn.executionId)
+      ? '已关联编码执行，模型和工具指标见编码任务详情。' : '执行桥接尚无可核对的执行编号。';
+  }
+  const metrics = turn.metrics || {};
+  const seconds = value => Number.isFinite(value) && value >= 0 ? value.toFixed(2) + ' 秒' : '未知';
+  const started = Date.parse(turn.startedAt);
+  const created = Date.parse(turn.createdAt);
+  const queue = metrics.queueSeconds ?? ((turn.status === 'queued' ? Date.now() : started) - created) / 1000;
+  const elapsed = turn.status === 'running' ? (Date.now() - started) / 1000 : null;
+  const events = new Map();
+  for (const event of page?.events || []) {
+    if (event.turnId === turn.turnId && integer(event.seq)) events.set(event.seq, event);
+  }
+  const decisions = new Set(), attempts = new Set(), ended = new Set(), retries = new Set();
+  let tools = 0, gap = false, seq = 0;
+  for (const event of events.values()) {
+    if (event.seq !== ++seq) gap = true;
+    if (event.type === 'tool_observation') tools++;
+    if (!integer(event.decisionIndex) || !event.decisionIndex) continue;
+    if (event.type === 'agent_step') decisions.add(event.decisionIndex);
+    if (event.type !== 'model_request_attempt' || !integer(event.attempt) || !event.attempt) continue;
+    const key = event.decisionIndex + ':' + event.attempt;
+    if (event.outcome === 'started') attempts.add(key);
+    else if (['failed', 'response_received'].includes(event.outcome)) ended.add(key);
+    else continue;
+    if (event.attempt > 1) retries.add(key);
+  }
+  const sample = events.size && !gap && !page.hasMore;
+  const n = (value, observed) => integer(value) ? value : sample && integer(observed) ? observed : '未知';
+  const usage = metrics.usage || {};
+  const coverage = sample ? '事件至 #' + page.after : '事件未完整读取';
+  return [
+    `排队 ${seconds(queue)} · ${elapsed === null ? '处理' : '已处理（估算）'} ${seconds(metrics.processingSeconds ?? elapsed)}`,
+    `模型决策 ${n(metrics.modelDecisions, decisions.size)} · 工具回执 ${n(metrics.toolActions, tools)}`,
+    `HTTP 开始 ${n(metrics.httpAttempts, attempts.size)} · 已结束 ${n(null, ended.size)} · 重试 ${n(null, retries.size)} · ${coverage}`,
+    `输入 token ${n(usage.inputTokens)} · 输出 token ${n(usage.outputTokens)} · ${metrics.usageComplete === true && integer(usage.inputTokens) && integer(usage.outputTokens) ? '用量记录完整' : '用量记录不完整'}`,
+  ].join(' ｜ ');
+}
+
 function validTurn(value, conversationId) {
   return value?.schemaVersion === 1 && identifier(value.turnId) && value.conversationId === conversationId
     && Object.hasOwn(states, value.status) && typeof value.clientRequestId === 'string';
@@ -542,9 +583,7 @@ export function mountChat(root, conversationId = null, reviewTask = null) {
     if (!taskLink.hidden) taskLink.href = `#/tasks/${turn.taskId}`;
     $('#chat-task-progress').hidden = taskLink.hidden;
     $('#chat-turn-reason').textContent = turn.error?.message || reasons[turn.stopReason] || turn.stopReason || '';
-    const metrics = turn.metrics;
-    $('#chat-metrics').textContent = metrics
-      ? `模型决策 ${metrics.modelDecisions ?? '未记录'} · HTTP 尝试 ${metrics.httpAttempts ?? '未记录'} · 输入 token ${metrics.usage?.inputTokens ?? '未提供'} · 输出 token ${metrics.usage?.outputTokens ?? '未提供'}${metrics.usageComplete ? '' : ' · 用量记录不完整'}` : '';
+    $('#chat-metrics').textContent = turnMetrics(turn);
     const available = Object.keys(artifactNames).filter(name => turn.artifacts?.[name]
       && (canAdministerInstance() || name === 'reply'));
     const signature = turn.turnId + ':' + available.join(',');
@@ -562,6 +601,13 @@ export function mountChat(root, conversationId = null, reviewTask = null) {
     if (!available.length) $('#chat-artifact-note').textContent = '本轮尚无可读取的登记材料。';
   }
 
+  function clearMetrics() {
+    turnRequest++;
+    $('#chat-metrics').textContent = '';
+    eventPages.delete(selectedTurnId);
+    $('#chat-events-more').hidden = true;
+  }
+
   async function loadTurn() {
     if (!selectedTurnId || closed) return;
     const turnId = selectedTurnId;
@@ -575,9 +621,12 @@ export function mountChat(root, conversationId = null, reviewTask = null) {
       acknowledge(turn.clientRequestId);
       renderTurn(turn);
       if (identifier(turn.taskId)) await loadTaskEvents(turn.taskId);
-      await loadEvents();
+      if (requestId === turnRequest && epoch === selectionEpoch) await loadEvents();
     } catch (error) {
-      if (!closed && epoch === selectionEpoch && requestId === turnRequest) $('#chat-connection').textContent = error.message;
+      if (!closed && epoch === selectionEpoch && requestId === turnRequest) {
+        clearMetrics();
+        $('#chat-connection').textContent = error.message;
+      }
     }
   }
 
@@ -586,10 +635,11 @@ export function mountChat(root, conversationId = null, reviewTask = null) {
     eventBusy = true;
     const turnId = selectedTurnId;
     const epoch = selectionEpoch;
+    const requestId = turnRequest;
     const page = eventPages.get(turnId) || {after: 0, events: []};
     try {
       const data = await request(`${base}/turns/${turnId}/events?after=${page.after}&limit=50`);
-      if (closed || epoch !== selectionEpoch) return;
+      if (closed || epoch !== selectionEpoch || requestId !== turnRequest) return;
       let cursor = page.after;
       if (!Array.isArray(data.events) || typeof data.hasMore !== 'boolean') throw new Error('事件分页格式异常。');
       for (const event of data.events) {
@@ -599,7 +649,9 @@ export function mountChat(root, conversationId = null, reviewTask = null) {
       if (data.nextAfter !== cursor || data.hasMore && cursor === page.after) throw new Error('事件游标异常。');
       page.events.push(...data.events);
       page.after = cursor;
+      page.hasMore = data.hasMore;
       eventPages.set(turnId, page);
+      if (selectedTurn?.turnId === turnId) $('#chat-metrics').textContent = turnMetrics(selectedTurn, page);
       $('#chat-events').replaceChildren(...page.events.filter(event => event.type !== 'model_text').map(event => {
         const item = element('li');
         const outcome = {started: '开始', response_received: '收到响应', failed: '失败'}[event.outcome] || event.outcome;
@@ -612,7 +664,10 @@ export function mountChat(root, conversationId = null, reviewTask = null) {
       $('#chat-events-more').hidden = !data.hasMore;
       $('#chat-events-error').textContent = '';
     } catch (error) {
-      if (!closed && epoch === selectionEpoch) $('#chat-events-error').textContent = error.message;
+      if (!closed && epoch === selectionEpoch && requestId === turnRequest) {
+        clearMetrics();
+        $('#chat-events-error').textContent = error.message;
+      }
     } finally { eventBusy = false; }
   }
 
@@ -733,6 +788,7 @@ export function mountChat(root, conversationId = null, reviewTask = null) {
     } catch (error) {
       if (!closed) {
         refreshRequired = true;
+        clearMetrics();
         $('#chat-connection').textContent = `${error.message} 正在重新查询。`;
       }
     } finally {

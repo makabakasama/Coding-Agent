@@ -6,6 +6,7 @@ import uuid
 
 from repo_agent.backend.schemas.task_contract import TaskError
 from repo_agent.infrastructure.file_io import exclusive
+from repo_agent.backend.services.worker_monitor import publisher
 
 logger = logging.getLogger('repo_agent.worker')
 
@@ -89,7 +90,7 @@ class WorkerPool:
                 if self.chat is not None:
                     self.chat.recover()
                 logger.info('worker=%s ready slots=%s', self.worker_id, self.workers)
-                with ThreadPoolExecutor(max_workers=self.workers, thread_name_prefix='agent-worker') as pool:
+                with publisher(self) as publish, ThreadPoolExecutor(max_workers=self.workers, thread_name_prefix='agent-worker') as pool:
                     pending = set()
                     while not stop_event.is_set() or pending:
                         try:
@@ -107,6 +108,8 @@ class WorkerPool:
                                 if future is None:
                                     break
                                 pending.add(future)
+                            publish('draining' if stop_event.is_set() else 'online',
+                                    sum(not job.done() for job in pending))
                             if pending or not stop_event.is_set():
                                 # During graceful shutdown keep heartbeating active tasks.
                                 threading.Event().wait(self.poll_seconds)

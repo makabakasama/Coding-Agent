@@ -1,5 +1,11 @@
 # Coding-Agent 项目状态与推进日志
 
+2026-12-18，[M3 会话与 Worker 监控](monitoring/plan.md)已在本机接入。会话轮次展示等待与处理时间、请求重试、工具和 Token 用量。管理员可在真实任务记录页查询 Worker 心跳、槽位使用和三类作业积压。定向离线回归通过 Python 21 个主项和 8 个子测试、Node 71 项。真实 PostgreSQL 查询、多进程共享快照与浏览器交互待验收。未运行真实模型或全量回归。
+
+2026-12-18，[M2 逐轮调用与耗时](monitoring/plan.md)已在本机接入编码任务详情。按执行关联轮次、逻辑模型调用、HTTP 尝试及工具调用。定向离线回归通过 Python 103 个主项和 57 个子测试、Node 68 项。固定时钟验证重试、退避和工具调用的耗时归属。保留两批失败记录。未运行真实模型、浏览器、全量回归或性能基准。
+
+2026-12-17，[M1 单次编码任务监控](monitoring/plan.md)已在本机实现。任务详情通过只读接口按执行汇总事件，展示循环、HTTP 尝试、工具回执、检查状态、上下文和预算。定向测试 12/12 通过，Node 任务界面回归 68/68 通过。未运行真实模型、浏览器、数据库集成或全量组件回归。暂无精确调用耗时和跨任务统计。
+
 2026-12-16，[组件评测 V1.0](evaluation/README.md) 固定了 254 个主项的离线基线。[本地与 CI 共用入口](../scripts/check-components.py) 在 Windows、Python 3.12.14 直接解释器和 pytest 9.1.1 下通过。判分自测 24/24（`runs/gate-self-23f088e53c`），主项 254/254，其中强制变体 35/35，另有子测试 66/66（`runs/gate-3952fdad9f`）。已核对 829 条执行事件、JUnit 身份和产物摘要，全量清单与 178 个源文件摘要均与下述两轮一致。
 
 首次精简环境试跑保留在 `runs/gate-6a27e52631`，251 通过、3 失败。两项检查缺少 Asia/Shanghai 时区数据，TE22 在 Windows venv 启动器下观察到中间进程，父 PID 断言失败。工作流安装 tzdata 并使用直接解释器，原断言保留。原始证据只在本机保存。远端按提交号查看 [GitHub Actions](https://github.com/makabakasama/Coding-Agent/actions/workflows/component-evaluation.yml) 的 Windows 作业及检查步骤。本地和远端的离线结果均不衡量真实模型的任务通过率。

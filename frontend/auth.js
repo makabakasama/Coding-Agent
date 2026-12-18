@@ -6,6 +6,10 @@ export function projectMode() {
   return session?.projectAccess === true;
 }
 
+export function signedInAdmin() {
+  return session?.authRequired === true && session.account?.admin === true;
+}
+
 export function canAdministerInstance() {
   return !projectMode() || session?.account?.admin === true;
 }

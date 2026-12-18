@@ -1,4 +1,4 @@
-import {apiFetch as fetch, canAdministerInstance, initializeAuth, projectMode, renderAuth} from './auth.js';
+import {apiFetch as fetch, signedInAdmin, canAdministerInstance, initializeAuth, projectMode, renderAuth} from './auth.js';
 import {executionAuditHref, mountExecutionAudit, mountProjectAccess, projectAccessHref} from './project-access.js';
 
 const app = document.querySelector('#app');
@@ -292,7 +292,7 @@ const displayTime = value => value && !Number.isNaN(Date.parse(value)) ? new Int
 function executionPanel(taskRecord) {
  const id=taskRecord.taskId, epoch=pageEpoch, base=`/api/tasks/${id}/execution`;
  const root=document.querySelector('#execution-card');
- root.innerHTML=`<h2>Agent 执行</h2><div id="execution-status" aria-live="polite"></div><div class="actions"><button id="start-agent" disabled>提交执行队列</button><button class="secondary" id="query-execution">查询执行状态</button></div><div id="recent-feedback"><h3>最近实际反馈</h3><p class="hint">尚未读取到实际反馈摘要。</p></div><div id="execution-events"><h3>逐步记录</h3><p id="event-message" role="status"></p><div id="event-list"></div><button class="secondary" id="more-events" disabled>读取后续事件</button></div><div id="execution-result"><h3>结果与证据</h3><p id="result-message" role="status">尚未查询到完整结果，不据此推断执行成功或失败。</p><div id="result-content"></div><button class="secondary" id="query-result" disabled>查询结果</button></div><dialog id="start-review" aria-label="启动 Agent 确认"><h2>核对并单独启动</h2><div id="start-contract"></div><div class="notice">此操作会持久入队，由独立 Worker 执行 Agent。允许测试时会执行仓库代码，可能有副作用或网络访问；worktree 不是沙箱。模型结束不等于检查通过。</div><div class="actions"><button id="confirm-start">确认启动</button><button class="secondary" id="cancel-start">返回</button></div></dialog>`;
+ root.innerHTML=`<h2>Agent 执行</h2><div id="execution-status" aria-live="polite"></div><div class="actions"><button id="start-agent" disabled>提交执行队列</button><button class="secondary" id="query-execution">查询执行状态</button></div><h3>运行摘要</h3><p id="execution-monitor" style="white-space:pre-line"></p><div id="recent-feedback"><h3>最近实际反馈</h3><p class="hint">尚未读取到实际反馈摘要。</p></div><div id="execution-events"><h3>逐步记录</h3><p id="event-message" role="status"></p><div id="event-list"></div><button class="secondary" id="more-events" disabled>读取后续事件</button></div><div id="execution-result"><h3>结果与证据</h3><p id="result-message" role="status">尚未查询到完整结果，不据此推断执行成功或失败。</p><div id="result-content"></div><button class="secondary" id="query-result" disabled>查询结果</button></div><dialog id="start-review" aria-label="启动 Agent 确认"><h2>核对并单独启动</h2><div id="start-contract"></div><div class="notice">此操作会持久入队，由独立 Worker 执行 Agent。允许测试时会执行仓库代码，可能有副作用或网络访问；worktree 不是沙箱。模型结束不等于检查通过。</div><div class="actions"><button id="confirm-start">确认启动</button><button class="secondary" id="cancel-start">返回</button></div></dialog>`;
  const $=selector=>document.querySelector(selector);
  if(projectMode()){
   $('#start-agent').textContent='提交执行申请';
@@ -367,8 +367,75 @@ function executionPanel(taskRecord) {
  const canSubmit=()=>state?.status==='not_started'&&(state.canRequest??state.canStart);
  function buttons(){const busy=executionPending.has(id);$('#start-agent').disabled=!canSubmit()||busy||querying;$('#query-execution').disabled=querying||busy;$('#query-result').disabled=resultBusy||!state||['not_started','queued'].includes(state.status);}
  function validState(r){return r?.schemaVersion===1&&r.taskId===id&&['not_started','queued','running','finalizing','terminated','unknown'].includes(r.status)&&typeof r.canStart==='boolean'&&['configured_provider','injected_test_model'].includes(r.source)&&r.isExecutionSandbox===false&&(['not_started','queued'].includes(r.status)||r.status==='unknown'&&r.executionId===undefined||/^[a-f0-9]{32}$/.test(r.executionId||''));}
+ async function renderMonitor(r){
+  const panel=$('#execution-monitor');
+  if(!r?.executionId||r.status==='queued'||r.authorizationDenied){
+   panel.dataset.run='';
+   panel.textContent='暂无运行指标';
+   return;
+  }
+  const current=()=>active()&&state===r;
+  if(panel.dataset.run!==r.executionId){
+   panel.dataset.run=r.executionId;
+   panel.textContent='读取运行指标中…';
+  }
+  try{
+   let data, through=-1, pages=0;
+   do{
+    const response=await fetch(base+'/monitor',{cache:'no-store'});
+    if(!response.ok)throw Error();
+    data=await response.json();
+    if(!current())return;
+    if(data.schemaVersion!==1||data.taskId!==id||data.executionId!==r.executionId)throw Error();
+    if(!Number.isSafeInteger(data.through)||data.through<=through||(++pages>=16&&data.hasMore)){
+     panel.textContent='记录不完整，请稍后重新查询';
+     return;
+    }
+    through=data.through;
+   }while(data.hasMore);
+   const n=v=>Number.isSafeInteger(v)&&v>=0?v:'未知';
+   const count=k=>n(data.counts[k]??0);
+   const checks={passed:'通过',failed:'失败',not_run:'未运行',unknown:'未知'};
+   if(!data.through){panel.textContent='暂无事件记录';return;}
+   const reasons={agent_reported_finished:'模型报告结束',agent_error:'执行器异常',step_limit:'达到步数上限',
+    execution_error:'执行异常',policy_violation:'违反策略',REVIEW_BASE_CHANGED:'审查基线变化'};
+   const lines=[
+    `截至事件 #${n(data.through)}${data.incomplete?'（记录不完整）':''} · 仅统计已记录事件，未观测不代表未发生`,
+    `轮次 ${n(data.rounds)} · 决策 ${count('decision')} · 决策错误 ${count('decision_error')} · 拒绝结束 ${count('finish_rejected')} · 接受结束 ${count('finish')} · 剩余决策 ${n(data.remaining)} · 终止原因 ${reasons[data.stopReason]??'未提供'}`,
+    `HTTP 已结束 ${n(data.httpEnded)} · 开始记录 ${count('started')} · 收到响应 ${count('response_received')} · 失败 ${count('failed')} · 重试 ${count('retries')} · 未发送 ${count('model_request_not_sent')}`,
+    `工具回执 ${count('tools')}（成功 ${count('ok')} / 错误 ${count('errors')} / 未知 ${count('unknownTools')}） · 计划操作 ${count('plans')}`,
+    `轮内测试 通过 ${count('testsPassed')} / 失败 ${count('testsFailed')} / 超时 ${count('timeouts')} / 未知 ${count('testsUnknown')} · 最终检查 ${checks[data.finalChecks]??'未知'}`,
+    `最近输入字符 ${n(data.inputChars)} · 已报告 Token 入 / 出 ${n(data.reported.input_tokens)} / ${n(data.reported.output_tokens)} · 不完整用量记录 ${count('missingUsage')} · 预算结算（可能含估算） ${n(data.accounted)}`
+   ];
+   const list=document.createElement('dl');
+   list.className='kv';
+   ['覆盖','循环','模型','工具','检查','预算'].forEach((label,index)=>{
+    const term=document.createElement('dt'),value=document.createElement('dd');
+    term.textContent=label;
+    value.textContent=lines[index];
+    list.append(term,value);
+   });
+   if(data.spans?.length){
+    const ms=v=>Number.isSafeInteger(v)&&v>=0?`${v} ms`:'未知';
+    const labels={started:'仅见开始',returned:'已返回',raised:'异常',failed:'失败',response_received:'收到响应',
+     observation:'已反馈',finish:'结束',finish_rejected:'结束被拒',decision_error:'决策错误',error:'错误',interrupted:'中断'};
+    const names={step:'轮次',model:'模型',tool:'工具',http:'HTTP'};
+    const details=document.createElement('details'), heading=document.createElement('summary');
+    details.open=panel.querySelector('details')?.open??false;
+    heading.textContent=`逐轮耗时 · 模型调用 ${n(data.modelCalls)} · 工具调用 ${n(data.toolCalls)}（按开始记录，耗时包含子调用）`;
+    details.append(heading);
+    for(const span of data.spans){
+     const line=document.createElement('div');
+     line.textContent=`${names[span.component]} ${span.id}${span.tool?' · '+span.tool:''}${span.parentId?' ← '+span.parentId:''} · ${labels[span.outcome]??'未知'} · ${ms(span.durationMs)}`;
+     details.append(line);
+    }
+    panel.replaceChildren(list,details);
+   }else panel.replaceChildren(list);
+  }catch{if(current())panel.textContent='运行指标暂不可用';}
+ }
  function draw(r,message=''){
   state=r;
+  void renderMonitor(r);
   const labels={not_started:'尚未启动',queued:'已入队，等待 Worker',running:'执行中',finalizing:'正在整理',terminated:'执行已终止',unknown:'状态暂无法确认'};
   const blocks={PREPARATION_REQUIRED:projectMode()?'Worker 领取并通过授权复核后准备副本':'需要先准备工作副本',WORKSPACE_UNAVAILABLE:'工作副本不可用',WORKSPACE_DIRTY:'工作副本有未提交或未跟踪内容',EXECUTION_CONFIG_UNAVAILABLE:'本机执行配置不可用',EXECUTION_BUSY:'其他任务正在执行',EXECUTION_UNRESOLVED:'存在未核实的旧执行，需维护者处理',ALREADY_STARTED:'本任务已有执行记录'};
   const phases={queue:'等待调度',agent:'Agent 决策与工具',final_checks:'固定最终检查',delivery:'整理交付'};
@@ -398,7 +465,7 @@ function executionPanel(taskRecord) {
   const after=cursor;
   try{const response=await fetch(`${base}/events?after=${after}&limit=50`,{cache:'no-store'});const data=await response.json();if(!active())return;if(!response.ok)throw new Error(errorText(data));
    if(data.taskId!==id||!Array.isArray(data.events)||!Number.isInteger(data.nextCursor)||data.nextCursor<after||typeof data.hasMore!=='boolean'||!data.events.every((e,i)=>Number.isInteger(e.seq)&&e.seq>(i?data.events[i-1].seq:after)&&typeof e.type==='string')||(data.events.length&&data.nextCursor!==data.events.at(-1).seq)||(!data.events.length&&data.nextCursor!==after))throw new Error('事件分页响应格式异常，未推进游标。');
-   const types={phase:'阶段',decision:'模型决策',observation:'工具反馈',context:'决策上下文',progress_updated:'步骤更新',model_usage:'模型用量',model_attempt:'模型请求',finish:'模型主动结束',finish_rejected:'完成声明被退回，继续执行',limit:'步数上限',error:'错误',terminated:'终止记录'};
+   const types={timing:'运行计时',phase:'阶段',decision:'模型决策',observation:'工具反馈',context:'决策上下文',progress_updated:'步骤更新',model_usage:'模型用量',model_attempt:'模型请求',finish:'模型主动结束',finish_rejected:'完成声明被退回，继续执行',limit:'步数上限',error:'错误',terminated:'终止记录'};
    const html=data.events.map(e=>{
     const summary=[e.phase&&`阶段：${e.phase}`,Number.isInteger(e.step)&&`决策步：${e.step}`,e.action&&`动作：${e.action}`,typeof e.ok==='boolean'&&`工具反馈：${e.ok?'成功':'失败'}`,e.attempt!=null&&`请求尝试：${e.attempt}`,e.outcome&&`请求结果：${e.outcome}`].filter(Boolean).join(' · ');
     let detail=e.type==='observation'?feedbackHTML(e.feedback):'';
@@ -499,10 +566,44 @@ async function taskDetail(id){
  }catch{if(epoch===pageEpoch)failed('后端不可用或响应无法读取，请确认本地服务正常后刷新。不会自动创建或重发任务。');}
 }
 
+function workerPanel(epoch) {
+ const button=document.querySelector('#query-workers');
+ if(!button)return;
+ const output=document.querySelector('#worker-summary');
+ button.onclick=async()=>{
+  button.disabled=true;
+  output.textContent='正在查询…';
+  try{
+   const response=await fetch('/api/monitor/workers',{cache:'no-store'});
+   if(!response.ok)throw Error();
+   const data=await response.json();
+   if(pageEpoch!==epoch)return;
+   if(!data.enabled){output.textContent='未启用队列模式';return;}
+   const {pool,jobs}=data;
+   const labels={online:'在线',draining:'排空中',stale:'心跳过期',stopped:'已停止',unknown:'未知'};
+   const n=v=>Number.isSafeInteger(v)&&v>=0?v:'未知';
+   const valid=['online','draining'].includes(pool.status)&&Number.isSafeInteger(pool.capacity)&&pool.capacity>0
+    &&Number.isSafeInteger(pool.active)&&pool.active>=0&&pool.active<=pool.capacity;
+   const slots=valid?` · 占用槽位 ${pool.active} / ${pool.capacity} · 利用率 ${(100*pool.active/pool.capacity).toFixed(1)}%`:'';
+   const lines=[`Worker ${labels[pool.status]??'未知'}${slots} · 快照 ${pool.updatedAt?displayTime(pool.updatedAt):'未知'}`];
+   for(const [key,label] of [['task','任务'],['discuss','讨论'],['execute_bridge','执行桥接']]){
+    const j=jobs[key];
+    lines.push(`${label} · 排队 ${n(j.queued)} · 运行 ${n(j.running)} · 心跳过期 ${n(j.stale)} · 未知 ${n(j.unknown)} · 最长等待 ${j.queued===0?'无':n(j.oldestWaitSeconds)+' 秒'}`);
+   }
+   output.textContent=lines.join('\n');
+  }catch{output.textContent='Worker 监控暂不可用';}
+  finally{button.disabled=false;}
+ };
+}
+
 async function taskList(deleted=false) {
  const epoch=pageEpoch;
  app.innerHTML=heading('TASK RECORDS',deleted?'任务回收站':'真实任务记录','最近保存的最多 50 项，按创建时间从新到旧。',`<a class="button secondary" href="${deleted?'#tasks':'#trash'}">${deleted?'返回任务记录':'回收站'}</a> <a class="button" href="#task">新建任务</a>`)+`<section class="card" id="task-list-content" aria-live="polite"><p>正在读取任务记录…</p></section><p id="task-lifecycle-message" role="status"></p><p class="hint">删除后可在回收站恢复，日志、Diff、工作目录和代码修改均保留。恢复后需要手动提交已退出队列的任务。执行中和待核实的任务暂不能删除。每次删除仅影响选中的轮次。回收站支持彻底删除，日志、Diff 和撤回材料将随本轮清除。</p><dialog id="delete-review"><h2>移入回收站</h2><p id="delete-summary"></p><p>本轮将从任务记录和项目历史隐藏，可在回收站恢复。</p><div class="actions"><button id="confirm-delete">确认删除</button><button class="secondary" id="cancel-delete">取消</button></div></dialog><dialog id="purge-review"><h2>确认彻底删除本轮</h2><p id="purge-summary"></p><p class="notice">本轮数据库记录、日志、Diff、撤回备份和专属隔离副本将永久清除，无法恢复。直接模式的项目源码修改继续保留。</p><div class="actions"><button id="confirm-purge">确认彻底删除</button><button class="secondary" id="cancel-purge">取消</button></div></dialog>`;
  const content=document.querySelector('#task-list-content');
+ if(!deleted&&signedInAdmin()){
+  content.insertAdjacentHTML('beforebegin','<section class="card"><button class="secondary" id="query-workers">查询 Worker 与队列</button><p id="worker-summary" style="white-space:pre-line"></p></section>');
+  workerPanel(epoch);
+ }
  try{
   const response=await fetch(deleted?'/api/trash':'/api/tasks',{cache:'no-store'});const data=await response.json();if(pageEpoch!==epoch)return;
   if(!response.ok)throw new Error(errorText(data));

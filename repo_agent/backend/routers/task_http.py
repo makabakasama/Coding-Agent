@@ -96,6 +96,16 @@ class TaskHandler(BaseHTTPRequestHandler):
     def _dispatch(self):
         self._local_request()
         path = urlsplit(self.path).path
+        if path == '/api/monitor/workers':
+            from repo_agent.backend.services.worker_monitor import worker_monitor
+            if self.auth is None:
+                raise TaskError(403, 'ADMIN_REQUIRED', '监控需要管理员登录')
+            require_admin(self)
+            if self.command != 'GET':
+                self._json(405, TaskError(405, 'METHOD_NOT_ALLOWED', '监控仅供读取').response(), {'Allow': 'GET'})
+                return
+            self._json(200, worker_monitor(getattr(self.service.execution, 'queue', None)))
+            return
         if path in AUTH_METHODS:
             dispatch_auth(self, path)
             return
@@ -285,7 +295,7 @@ class TaskHandler(BaseHTTPRequestHandler):
                     body = {"verifications": body["verifications"]}
             self._json(200, body)
             return
-        execution = re.fullmatch(r"/api/tasks/([^/]+)/execution(?:/(events|result|diagnostics|recovery|undo|artifacts/([^/]+)))?", path)
+        execution = re.fullmatch(r"/api/tasks/([^/]+)/execution(?:/(events|monitor|result|diagnostics|recovery|undo|artifacts/([^/]+)))?", path)
         if execution:
             task_id, part, identifier = execution.groups()
             allowed = "GET, POST" if part in (None, 'recovery', 'undo') else "GET"
@@ -310,6 +320,8 @@ class TaskHandler(BaseHTTPRequestHandler):
                     status, body = self.service.execution.start(task_id, self._body())
                 else:
                     status, body = 200, self.service.execution.get(task_id)
+            elif part == "monitor":
+                status, body = 200, self.service.execution.monitor(task_id)
             elif part == "events":
                 status, body = 200, self.service.execution.events(task_id, int(query.get("after", ["0"])[0]), limit)
             elif part == "result":

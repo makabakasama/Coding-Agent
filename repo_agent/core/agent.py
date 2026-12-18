@@ -1,5 +1,6 @@
 """Small observe-decide-act loop with durable local JSONL trace."""
 from __future__ import annotations
+from contextlib import nullcontext
 from datetime import datetime, timezone
 import json
 from pathlib import Path
@@ -34,6 +35,9 @@ class Agent:
     @staticmethod
     def _new_trace_path(trace_dir: Path) -> Path:
         return trace_dir / f"run_{datetime.now(timezone.utc):%Y%m%dT%H%M%S}_{uuid.uuid4().hex[:8]}.jsonl"
+
+    def _measure(self, component, step):
+        return nullcontext()
 
     def _record(self, item: dict):
         with self.trace_path.open("a", encoding="utf-8") as f:
@@ -168,12 +172,13 @@ class Agent:
                 if callable(set_sink):
                     previous_sink = set_sink(lambda event: self._record({**event, "step": step}))
                 limited_decide = getattr(self.model, 'decide_with_limits', None)
-                decision = (limited_decide(messages, {'max_tokens': self.token_budget.output_tokens,
-                                                      'max_input_bytes': 2_000_000})
-                            if self.token_budget is not None and callable(limited_decide)
-                            else self.model.decide(messages))
-                if not isinstance(decision, Decision):
-                    raise TypeError("Model.decide must return a Decision")
+                with self._measure("model", step):
+                    decision = (limited_decide(messages, {'max_tokens': self.token_budget.output_tokens,
+                                                          'max_input_bytes': 2_000_000})
+                                if self.token_budget is not None and callable(limited_decide)
+                                else self.model.decide(messages))
+                    if not isinstance(decision, Decision):
+                        raise TypeError("Model.decide must return a Decision")
                 action, args = decision.action, decision.args
             except DecisionError as exc:
                 # Invalid arguments or batches never reach repository tools.
@@ -244,7 +249,8 @@ class Agent:
                 except ValueError as exc:
                     observation = {'ok': False, 'error': str(exc)}
             else:
-                observation = self.tools.execute(action, args)
+                with self._measure("tool", step):
+                    observation = self.tools.execute(action, args)
                 identifier = progress.observe(action, observation, target=args.get('target'))
                 observation = {**observation, 'observation_id': identifier}
             actions += 1

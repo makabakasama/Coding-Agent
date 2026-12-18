@@ -10,17 +10,19 @@ function harness(fetch){
  const nodes=new Map();
  const node=()=>{
   const children=new Map();
-  return {value:'',checked:false,disabled:false,hidden:false,innerHTML:'',textContent:'',
+  return {dataset:{},value:'',checked:false,disabled:false,hidden:false,innerHTML:'',textContent:'',
    insertAdjacentHTML(position,html){this.innerHTML+=html},addEventListener(){},showModal(){this.open=true},close(){this.open=false},
-   append(){},before(){},querySelectorAll(){return []},
+   append(...items){this.textContent+=items.map(item=>item.textContent).join(' ')},
+   replaceChildren(...items){this.textContent='';this.append(...items)},before(){},querySelectorAll(){return []},
    querySelector(selector){if(!children.has(selector))children.set(selector,node());return children.get(selector);}};
  };
  const form=node();form.elements=Object.fromEntries(['projectId','revision','current','expected','scope','targets','allowTests','allowTemporaryChecks','kind','workspaceMode'].map(k=>[k,node()]));for(const input of Object.values(form.elements)){input.label={firstChild:{textContent:''},hidden:false};input.closest=()=>input.label;}
  for(const id of ['#simple-task','#simple-review','#simple-review-content','#simple-error','#simple-review-error','#save-simple','#preview-simple','#cancel-simple','#undo-status','#query-undo','#undo-task','#undo-review','#undo-files','#confirm-undo','#cancel-undo','#round-workspace-mode','#round-max-steps','#refresh-project-history','#history-report-links','#history-material-load-0','#history-material-note-0','#history-material-text-0','#task-list-content','#retry-task-list','#real-task','#project-state','#experiment-projects','#preview-real','#real-review','#save-real','#real-targets','#real-no-check','#save-error','#review-error','#edit-real','#reload-projects','#real-review-content','#preparation-card','#prepare-workspace','#query-preparation','#execution-card','#execution-status','#start-agent','#query-execution','#event-message','#event-list','#more-events','#result-message','#result-content','#query-result','#start-review','#start-contract','#confirm-start','#cancel-start','#recent-feedback','#artifact-note-0','#artifact-text-0','#artifact-load-0','#experiment-run-control','#experiment-run-message','#start-experiment-run','#query-experiment-run','#experiment-start-review','#confirm-experiment-start','#cancel-experiment-start'])nodes.set(id,node());nodes.set('#real-task',form);nodes.get('#round-max-steps').value='50';nodes.get('#round-workspace-mode').value='worktree';
  for(const id of ['#purge-review','#purge-summary','#confirm-purge','#cancel-purge','#task-purge-0','#task-purge-1','#task-lifecycle-1','#task-reconcile-0','#task-reconcile-1','#task-lifecycle-0','#task-lifecycle-message','#delete-review','#delete-summary','#confirm-delete','#cancel-delete','#query-execution-diagnostics','#execution-diagnostics','#query-execution-recovery','#execution-recovery-status','#release-execution-owner'])nodes.set(id,node());
+ nodes.set('#execution-monitor',node());
  const simple=node();simple.elements=Object.fromEntries(['targetPath','projectId','instruction','kind','workspaceMode','maxSteps','revision','expected','allowedPaths','allowTests','allowTemporaryChecks','checkTargets'].map(k=>[k,node()]));simple.elements.kind.value='add_feature';simple.elements.workspaceMode.value='direct';simple.elements.maxSteps.value='50';nodes.set('#simple-task',simple);
  nodes.set('.card',node());
- const app=node(), location={hash:''};const context=vm.createContext({app,location,fetch,document:{querySelector:s=>nodes.get(s),createElement:node},heading:()=>'',contract:()=>'',escape:s=>String(s),projectMode:()=>false,canAdministerInstance:()=>true,console,Intl,Date,setTimeout:()=>1,clearTimeout:()=>{}});vm.runInContext(block,context);
+ const app=node(), location={hash:''};const context=vm.createContext({app,location,fetch,document:{querySelector:s=>nodes.get(s),createElement:node},heading:()=>'',contract:()=>'',escape:s=>String(s),projectMode:()=>false,signedInAdmin:()=>false,canAdministerInstance:()=>true,console,Intl,Date,setTimeout:()=>1,clearTimeout:()=>{}});vm.runInContext(block,context);
  for(const id of ['#browse-target','#target-picker','#picker-cancel','#picker-up','#picker-error','#picker-directory','#picker-entries','#picker-path','#picker-note'])nodes.set(id,node());
  return {context,nodes,form,app,location,run:s=>vm.runInContext(s,context)};
 }
@@ -465,4 +467,103 @@ test('partial permanent deletion offers a retry and keeps restoration disabled',
  h.nodes.get('#task-purge-0').onclick();await h.nodes.get('#confirm-purge').onclick();
  assert.equal(posts,2);
  assert.match(h.nodes.get('#task-list-content').innerHTML,/回收站为空/);
+});
+
+test('execution panel refreshes the monitor and clears it on lost access',async()=>{
+ const endpoint='/api/tasks/'+record.taskId+'/execution/monitor';
+ let access=true, reads=0;
+ const h=harness(async(url,options)=>{
+  if(url===endpoint){
+   reads++;
+   assert.equal(options.method??'GET','GET');
+   if(!access)return {ok:false,status:403};
+   return ok({schemaVersion:1,taskId:record.taskId,executionId:running.executionId,
+    through:9,hasMore:false,rounds:2,httpEnded:3,counts:{retries:1,ok:1,testsFailed:1},
+    reported:{input_tokens:17},accounted:25,modelCalls:1,toolCalls:1,
+    spans:[{component:'tool',id:'t1',parentId:'s1',tool:'read_file',outcome:'returned',durationMs:12}]});
+  }
+  return ok(url.includes('/events?')?emptyEvents:{...running});
+ });
+ execPanel(h);
+ await tick();
+ const panel=h.nodes.get('#execution-monitor');
+ assert.match(h.nodes.get('#execution-card').innerHTML,/id="execution-monitor"/);
+ assert.match(panel.textContent,/轮次 2/);
+ assert.match(panel.textContent,/HTTP 已结束 3.*重试 1/);
+ assert.match(panel.textContent,/成功 1.*轮内测试 通过 0 . 失败 1/);
+ assert.match(panel.textContent,/17 . 未知.*25/);
+ assert.match(panel.textContent,/工具 t1 · read_file ← s1 · 已返回 · 12 ms/);
+ const initial=panel.textContent;
+ await h.nodes.get('#query-execution').onclick();
+ await tick();
+ assert.equal(panel.textContent,initial);
+ access=false;
+ await h.nodes.get('#query-execution').onclick();
+ await tick();
+ assert.equal(reads,3);
+ assert.equal(panel.textContent,'运行指标暂不可用');
+ assert.match(h.nodes.get('#execution-status').innerHTML,/执行中/);
+});
+
+test('admin queries worker snapshots without exposing stale capacity',async()=>{
+ let status='online';
+ const job={queued:1,running:2,stale:0,unknown:0,oldestWaitSeconds:13};
+ const h=harness(async url=>{
+  if(url==='/api/tasks')return ok({tasks:[]});
+  assert.equal(url,'/api/monitor/workers');
+  if(status==='denied')return {ok:false,status:403};
+  return ok({enabled:true,pool:{status,active:1,capacity:3},jobs:{task:job,discuss:job,execute_bridge:job}});
+ });
+ const button={},output={};
+ h.nodes.set('#query-workers',button);h.nodes.set('#worker-summary',output);
+ h.context.signedInAdmin=()=>true;
+ await h.run('taskList()');
+ await button.onclick();
+ assert.match(output.textContent,/在线 · 占用槽位 1 . 3 · 利用率 33\.3%/);
+ assert.match(output.textContent,/讨论 .*最长等待 13 秒/);
+ for(status of ['stopped','stale','denied']){
+  await button.onclick();
+  assert.doesNotMatch(output.textContent,/占用槽位/);
+ }
+ assert.match(output.textContent,/不可用/);
+});
+
+test('chat uses durable events once, terminal counters and a separate coding link',()=>{
+ const code=fs.readFileSync(require('node:path').join(__dirname,'../chat.js'),'utf8');
+ const render=vm.runInNewContext(code.slice(code.indexOf('const identifier'),code.indexOf('const states'))+
+  code.slice(code.indexOf('function turnMetrics'),code.indexOf('function validTurn'))+';turnMetrics');
+ const turn={turnId:'t',mode:'discuss',status:'failed',createdAt:'2026-01-01T00:00:00Z',startedAt:'2026-01-01T00:00:02Z'};
+ const events=['started','failed','started','response_received'].map((outcome,i)=>({
+  turnId:'t',seq:i+1,type:'model_request_attempt',outcome,decisionIndex:1,attempt:i<2?1:2}));
+ const page={events:[...events,...events],after:4,hasMore:false};
+ assert.match(render(turn,page),/排队 2.00 秒.*HTTP 开始 2 · 已结束 2 · 重试 1/);
+ assert.match(render(turn,{...page,hasMore:true}),/已结束 未知/);
+ assert.match(render(turn),/工具回执 未知/);
+ turn.metrics={modelDecisions:2,httpAttempts:2,toolActions:1,processingSeconds:1.5,usage:{inputTokens:12,outputTokens:0},usageComplete:false};
+ assert.match(render(turn,page),/处理 1.50 秒.*模型决策 2.*工具回执 1.*输入 token 12.*输出 token 0.*不完整/);
+ const bridged=render({...turn,mode:'execute',taskId:record.taskId,executionId:running.executionId},page);
+ assert.match(bridged,/编码任务详情/);
+ assert.doesNotMatch(bridged,/token|HTTP/);
+});
+test('conversation and event errors invalidate late metric reads',async()=>{
+ const code=fs.readFileSync(require('node:path').join(__dirname,'../chat.js'),'utf8');
+ const nodes={}, $=key=>nodes[key]??={textContent:'old'};
+ let release;
+ const stale=new Promise(resolve=>release=resolve);
+ const ctx=vm.createContext({$,selectedTurnId:'t',selectionEpoch:1,turnRequest:1,eventBusy:false,
+  eventPages:new Map([['t',{after:1,events:[]}]]),closed:false,base:'/chat',syncing:false,
+  conversationId:'c',timer:0,clearTimeout(){},setTimeout(){},conversation:null,updateComposer(){},
+  request:url=>url==='/chat'?Promise.reject(Error('403')):stale});
+ vm.runInContext(code.slice(code.indexOf('  function clearMetrics'),code.indexOf('  async function loadTaskEvents'))+
+  code.slice(code.indexOf('  async function sync()'),code.indexOf('  input.oninput')),ctx);
+ const pending=ctx.loadEvents();
+ await ctx.sync();
+ release({events:[],hasMore:false,nextAfter:1});
+ await pending;
+ assert.equal($('#chat-metrics').textContent,'');
+ assert.equal(ctx.eventPages.size,0);
+ $('#chat-metrics').textContent='old';
+ ctx.request=async()=>{throw Error('403')};
+ await ctx.loadEvents();
+ assert.equal($('#chat-metrics').textContent,'');
 });

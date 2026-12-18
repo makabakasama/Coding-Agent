@@ -14,7 +14,7 @@ PROJECT_TASK = re.compile(r'/api/projects/([^/]+)/tasks(?:/[^/]+(?:/(?:discussio
                           r'(?:/[^/]+(?:/(?:verifications|artifacts/[^/]+))?)?))?)?')
 TASK_ENDPOINT = re.compile(r'/api/tasks/([^/]+)(?:/(.*))?')
 PUBLIC_TASK_READS = {None, 'organization', 'review', 'preparation', 'execution',
-                     'execution/events', 'execution/result'}
+                     'execution/events', 'execution/monitor', 'execution/result'}
 
 
 def dispatch_projects(handler, path):
